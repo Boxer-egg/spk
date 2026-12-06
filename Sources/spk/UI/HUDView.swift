@@ -62,7 +62,6 @@ struct HUDView: View {
                     )
                 )
                 .onChange(of: viewModel.text) {
-                    HUDPanel.shared.updateFrame()
                     withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo("bottomAnchor", anchor: .bottom)
                     }
@@ -86,8 +85,5 @@ struct HUDView: View {
         .opacity(viewModel.isVisible ? 1.0 : 0)
         .padding(40)
         .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.isVisible)
-        .onChange(of: viewModel.state) {
-            HUDPanel.shared.updateFrame()
-        }
     }
 }

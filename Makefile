@@ -18,9 +18,10 @@ package:
 	cp $(BUILD_DIR)/$(APP_NAME) $(MACOS)/
 	cp Sources/spk/Info.plist $(CONTENTS)/
 	cp -R Sources/spk/Resources/* $(RESOURCES)/
+	cp -R $(BUILD_DIR)/$(APP_NAME)_$(APP_NAME).bundle $(RESOURCES)/
 
 sign:
-	codesign --force --options runtime --entitlements entitlements.plist --sign - $(APP_BUNDLE)
+	codesign --force --options runtime --entitlements entitlements.plist --sign "Spk Local Code Signing" $(APP_BUNDLE)
 
 clean:
 	rm -rf .build $(APP_BUNDLE)
