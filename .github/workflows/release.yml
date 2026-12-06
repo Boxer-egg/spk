@@ -12,12 +12,39 @@ jobs:
     runs-on: macos-latest
     permissions:
       contents: write # 需要此权限来创建 releases
+    env:
+      # Imported by the step below. Kept at job level because secrets cannot be
+      # referenced directly in an `if:` condition.
+      SIGNING_CERT_P12: ${{ secrets.SIGNING_CERT_P12 }}
+      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
+
+      - name: Import signing certificate
+        run: |
+          if [ -z "${SIGNING_CERT_P12:-}" ]; then
+            echo "SIGNING_CERT_P12 is not set; the build will be ad-hoc signed."
+            exit 0
+          fi
+          CERT="$RUNNER_TEMP/spk-signing.p12"
+          echo "$SIGNING_CERT_P12" | base64 --decode > "$CERT"
+          security create-keychain -p "" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "" build.keychain
+          security list-keychains -d user -s build.keychain \
+            $(security list-keychains -d user | sed 's/"//g')
+          security import "$CERT" -k build.keychain \
+            -P "$SIGNING_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "" build.keychain >/dev/null
+          rm -f "$CERT"
+          security find-identity -v
 
       - name: Build and Sign
         run: |
           make all
+          echo "Signature:"
+          codesign -dv --verbose=2 Spk.app 2>&1 | sed -n 's/^Authority=/Authority=/p' || true
           echo "Build completed, checking Spk.app structure..."
           ls -la
           ls -la Spk.app/ || true
@@ -26,10 +53,9 @@ jobs:
 
       - name: Archive
         run: |
-          # The repo tracks a legacy spk.zip. On the runner's case-insensitive
-          # filesystem Spk.zip and spk.zip are the same file, so zipping without
-          # removing it first appends the new app to the old archive and the
-          # release ships both apps.
+          # Always zip from scratch: on a case-insensitive filesystem a stale
+          # Spk.zip/spk.zip would otherwise be appended to instead of replaced,
+          # which is how v1.5.0 shipped two apps.
           rm -f Spk.zip
           echo "Creating zip archive..."
           zip -r Spk.zip Spk.app

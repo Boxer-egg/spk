@@ -20,13 +20,16 @@ package:
 	cp -R Sources/spk/Resources/* $(RESOURCES)/
 	cp -R $(BUILD_DIR)/$(APP_NAME)_$(APP_NAME).bundle $(RESOURCES)/
 
+SIGN_IDENTITY ?= Spk Local Code Signing
+
 sign:
-	@if [ -n "$$CI" ]; then \
-		echo "CI build: signing ad-hoc (no keychain identity on the runner)"; \
-		codesign --force --options runtime --entitlements entitlements.plist --sign - $(APP_BUNDLE); \
+	@if [ -z "$$CI" ] && [ -z "$$GITHUB_ACTIONS" ]; then ./Scripts/setup-signing.sh; fi
+	@if security find-identity 2>/dev/null | grep -q "$(SIGN_IDENTITY)"; then \
+		echo "Signing with '$(SIGN_IDENTITY)'"; \
+		codesign --force --options runtime --entitlements entitlements.plist --sign "$(SIGN_IDENTITY)" $(APP_BUNDLE); \
 	else \
-		./Scripts/setup-signing.sh; \
-		codesign --force --options runtime --entitlements entitlements.plist --sign "Spk Local Code Signing" $(APP_BUNDLE); \
+		echo "No '$(SIGN_IDENTITY)' identity on this machine; signing ad-hoc."; \
+		codesign --force --options runtime --entitlements entitlements.plist --sign - $(APP_BUNDLE); \
 	fi
 
 clean:
