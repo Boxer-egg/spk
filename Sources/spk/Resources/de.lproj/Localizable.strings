@@ -75,3 +75,20 @@
 /* SpeechSettingsView */
 "speech.title" = "Spracherkennung";
 "speech.engine.title" = "Erkennungsmotor";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "Esc erneut zum Verwerfen";
+"hud.refineFailed" = "KI-Überarbeitung fehlgeschlagen, Original eingefügt";
+"hud.pasteBlockedAccessibility" = "Bedienungshilfen fehlen – Text kopiert, ⌘V drücken";
+"hud.pasteBlockedSecureInput" = "Dieses Fenster blockiert Auto-Einfügen – Text kopiert, ⌘V drücken";
+"general.cleanup.title" = "Füllwörter entfernen";
+"general.cleanup.subtitle" = "Entfernt „äh“, „um“ und Ähnliches vor dem Einfügen";
+"general.vocabulary.title" = "Eigenes Vokabular";
+"general.vocabulary.subtitle" = "Namen, die die Erkennung oft falsch schreibt (kommagetrennt)";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "Bedienungshilfen erforderlich";
+"perm.accessibility.message" = "Spk benötigt die Bedienungshilfen, um deinen Shortcut zu erkennen und in andere Apps zu tippen. Aktiviere Spk unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen und versuche es erneut.";
+"perm.accessibility.open" = "Systemeinstellungen öffnen";
+"perm.accessibility.later" = "Später";

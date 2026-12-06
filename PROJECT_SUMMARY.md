@@ -14,16 +14,21 @@
 
 ## Architecture
 - **App/AppDelegate.swift:** Entry point and coordinator. Manages the menu bar and windows.
+- **Coordinator/RecordingCoordinator.swift:** Dictation state machine (`idle / recording / transcribing / inserting`). Owns the press → transcribe → clean → insert flow; all system dependencies are protocols (`SpeechSession`, `HUDControlling`, `TextInjecting`, `HistoryStoring`) so it is unit-tested with fakes.
 - **Managers:**
   - `SettingsManager`: Centralized `ObservableObject` for all persistent settings.
   - `KeyboardManager`: Low-level global key listener (Fn, Ctrl, Option).
   - `SpeechManager`: Manages `AVAudioEngine` and `SFSpeechRecognizer`.
+  - `AudioBufferRelay`: Holds audio captured before the speech provider attaches, then flushes it (keeps the first word).
+  - `EscapeMonitor`: Observes Escape (without swallowing it) for two-step discard.
+  - `ClipboardManager`: Clipboard-safe text insertion — four-event ⌘V, target app activation, modifier wait, Secure Input detection.
+  - `FillerRemoval` / `DictionaryCorrection` / `TranscriptCleanup`: Deterministic, on-device clean-up before LLM refinement.
   - `LLMManager`: Handles OpenAI-compatible API calls for text refinement.
-  - `ClipboardManager`: Manages text injection and `Cmd+V` simulation.
 - **Models/HUDViewModel.swift:** Reactive state for the floating HUD.
 - **UI Components:**
   - `HUDPanel`: Transparent `NSPanel` for the floating UI.
   - `HUDView`: Dynamic, multiline-capable capsule with status indicators.
+  - `HUDController`: Adapter implementing `HUDControlling` for the coordinator.
   - `SettingsView`: 4-tab configuration interface (General, API, Prompt, Shortcuts).
 
 ## Key Features & Logic

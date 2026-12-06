@@ -1,4 +1,5 @@
 import AVFoundation
+import ApplicationServices
 import Cocoa
 import Combine
 import Speech
@@ -18,10 +19,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     var statusItem: NSStatusItem?
     let keyboardManager = KeyboardManager()
     let speechManager = SpeechManager()
-    let hudPanel = HUDPanel.shared
+    private let escapeMonitor = EscapeMonitor()
+    lazy var coordinator = makeCoordinator()
 
-    private var hudShowWorkItem: DispatchWorkItem?
-    private var isHudVisible = false
     var settingsWindow: NSWindow?
     var historyMenuItem: NSMenuItem?
     var statsTodayItem: NSMenuItem?
@@ -46,11 +46,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Diag.log("launch pid=\(ProcessInfo.processInfo.processIdentifier) trusted=\(AXIsProcessTrusted())")
         NSApp.setActivationPolicy(.accessory)  // Force LSUIElement behavior
         setupMenuBar()
         setupEditMenu()  // Enable Copy/Paste
         keyboardManager.delegate = self
         speechManager.delegate = self
+
+        coordinator.onStateChanged = { [weak self] state in
+            self?.updateMenuBarIcon(badgeColor: self?.badgeColor(for: state))
+        }
+        escapeMonitor.onEscape = { [weak self] in
+            self?.coordinator.handleEscape()
+        }
+        escapeMonitor.start()
+        promptForAccessibilityIfNeeded()
 
         // Register skills
         SkillRegistry.shared.register(DefaultPasteSkill())
@@ -110,6 +120,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         AudioDeviceManager.shared.startListeningForDeviceChanges { [weak self] in
             self?.updateInputDeviceMenu()
             self?.speechManager.prewarm()
+        }
+    }
+
+    /// Without Accessibility the event tap never sees a shortcut, so the app
+    /// looks alive but does nothing. Say so instead of failing silently.
+    private func promptForAccessibilityIfNeeded() {
+        guard !AXIsProcessTrusted() else { return }
+        NSLog("Spk: Accessibility not granted; shortcuts cannot fire")
+
+        let alert = NSAlert()
+        alert.messageText = localized("perm.accessibility.title")
+        alert.informativeText = localized("perm.accessibility.message")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: localized("perm.accessibility.open"))
+        alert.addButton(withTitle: localized("perm.accessibility.later"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn,
+            let url = URL(
+                string:
+                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        {
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -273,215 +305,86 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     }
 
     // MARK: - KeyboardManagerDelegate
-    private var isRecording = false
-    private var currentAudioFilename: String?
-
     func triggerPressed(down: Bool) {
         if down {
-            startRecordingProcess()
+            coordinator.pressDown()
         } else {
-            stopRecordingProcess()
+            coordinator.pressUp()
         }
     }
 
     func triggerToggled() {
-        if isRecording {
-            stopRecordingProcess()
-        } else {
-            startRecordingProcess()
-        }
-    }
-
-    private func startRecordingProcess() {
-        guard !isRecording else { return }
-        isRecording = true
-        isHudVisible = false
-        currentAudioFilename = nil
-
-        // Start engine immediately to avoid missing audio
-        if SettingsManager.shared.isHistoryAudioEnabled {
-            if let url = AudioRecorderManager.shared.startRecording(identifier: "history") {
-                currentAudioFilename = url.lastPathComponent
-            }
-        }
-
-        do {
-            try speechManager.startRecording()
-            updateMenuBarIcon(badgeColor: .systemRed)
-            HUDViewModel.shared.reset()
-
-            // HUD display logic
-            hudShowWorkItem?.cancel()
-
-            let showWorkItem = DispatchWorkItem { [weak self] in
-                guard let self = self, self.isRecording else { return }
-                self.isHudVisible = true
-                HUDViewModel.shared.isVisible = true
-                HUDPanel.shared.show()
-            }
-            self.hudShowWorkItem = showWorkItem
-
-            if SettingsManager.shared.isAntiMisclickEnabled {
-                DispatchQueue.main.asyncAfter(
-                    deadline: .now() + SettingsManager.shared.antiMisclickDelay,
-                    execute: showWorkItem)
-            } else {
-                showWorkItem.perform()
-            }
-
-        } catch {
-            print("Failed to start recording: \(error)")
-            if SettingsManager.shared.isHistoryAudioEnabled {
-                _ = AudioRecorderManager.shared.stopRecording()
-            }
-            currentAudioFilename = nil
-            isRecording = false
-            updateMenuBarIcon(badgeColor: nil)
-        }
-    }
-
-    private func stopRecordingProcess() {
-        guard isRecording else { return }
-        isRecording = false
-
-        // Cancel pending HUD show
-        hudShowWorkItem?.cancel()
-
-        if !isHudVisible {
-            // Anti-misclick triggered: short press, HUD was never shown
-            speechManager.stopRecording()  // This will trigger didFinishWithText, we need to ignore it there
-            if SettingsManager.shared.isHistoryAudioEnabled {
-                _ = AudioRecorderManager.shared.stopRecording(identifier: "history")
-                if let filename = currentAudioFilename {
-                    let url = AudioRecorderManager.shared.urlForAudio(named: filename)
-                    try? FileManager.default.removeItem(at: url)
-                }
-            }
-            updateMenuBarIcon(badgeColor: nil)
-            currentAudioFilename = nil
-            return
-        }
-
-        // Normal flow
-        HUDViewModel.shared.state = .processing
-        speechManager.stopRecording()
-        if SettingsManager.shared.isHistoryAudioEnabled {
-            _ = AudioRecorderManager.shared.stopRecording(identifier: "history")
-        }
+        coordinator.toggle()
     }
 
     // MARK: - SpeechManagerDelegate
     func speechManager(_ manager: SpeechManager, didUpdateText text: String) {
-        HUDViewModel.shared.text = text
+        coordinator.handlePartial(text)
     }
 
     func speechManager(_ manager: SpeechManager, didUpdateVolume volume: Float) {
-        HUDViewModel.shared.volume = volume
+        coordinator.handleLevel(volume)
     }
 
     func speechManager(_ manager: SpeechManager, didFinishWithText text: String) {
-        hudShowWorkItem = nil
-
-        // If HUD was never visible (anti-misclick), don't process results
-        guard isHudVisible else {
-            isHudVisible = false
-            return
-        }
-
-        let wordCount = text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
-        statisticsTodayCount += 1
-        statisticsTotalWords += wordCount
-
-        print("[Speech] Final transcription: \"\(text)\"")
-        HUDViewModel.shared.state = .refining
-        HUDViewModel.shared.text = text
-        updateMenuBarIcon(badgeColor: .systemBlue)
-
-        SkillPlanner.shared.plan(for: text) { result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success(let calls):
-                    SkillExecutor.shared.execute(calls: calls, originalText: text) { execResult in
-                        DispatchQueue.main.async {
-                            switch execResult {
-                            case .success(let finalText):
-                                print(
-                                    "[Final] Result: \"\(finalText.replacingOccurrences(of: "\n", with: "\\n"))\""
-                                )
-                                HUDViewModel.shared.text = finalText
-                                HUDViewModel.shared.state = .success
-                                ClipboardManager.shared.pasteText(
-                                    finalText,
-                                    keepInClipboard: SettingsManager.shared.isCopyToClipboardEnabled
-                                )
-                                HistoryManager.shared.addEntry(
-                                    originalText: text,
-                                    refinedText: finalText != text ? finalText : nil,
-                                    audioFilename: self.currentAudioFilename)
-                            case .failure(let error):
-                                print("Skill execution error: \(error)")
-                                HUDViewModel.shared.text = error.localizedDescription
-                                HUDViewModel.shared.state = .error
-                                ClipboardManager.shared.pasteText(
-                                    text,
-                                    keepInClipboard: SettingsManager.shared.isCopyToClipboardEnabled
-                                )
-                                HistoryManager.shared.addEntry(
-                                    originalText: text, refinedText: nil,
-                                    audioFilename: self.currentAudioFilename)
-                            }
-                            self.currentAudioFilename = nil
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                                HUDViewModel.shared.isVisible = false
-                                self.updateMenuBarIcon(badgeColor: nil)
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                                    HUDPanel.shared.hide()
-                                }
-                            }
-                        }
-                    }
-                case .failure(let error):
-                    print("Planner error: \(error)")
-                    HUDViewModel.shared.text = error.localizedDescription
-                    HUDViewModel.shared.state = .error
-                    ClipboardManager.shared.pasteText(
-                        text, keepInClipboard: SettingsManager.shared.isCopyToClipboardEnabled)
-                    HistoryManager.shared.addEntry(
-                        originalText: text, refinedText: nil,
-                        audioFilename: self.currentAudioFilename)
-                    self.currentAudioFilename = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                        HUDViewModel.shared.isVisible = false
-                        self.updateMenuBarIcon(badgeColor: nil)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            HUDPanel.shared.hide()
-                        }
-                    }
-                }
-            }
-        }
+        coordinator.handleFinal(text)
     }
 
     func speechManager(_ manager: SpeechManager, didFailWithError error: Error) {
-        hudShowWorkItem?.cancel()
-        hudShowWorkItem = nil
+        coordinator.handleError(error)
+    }
 
-        guard isHudVisible else {
-            isHudVisible = false
-            return
-        }
+    // MARK: - Coordinator wiring
 
-        print("Speech Error: \(error)")
-        HUDViewModel.shared.text = error.localizedDescription
-        HUDViewModel.shared.state = .error
-        updateMenuBarIcon(badgeColor: nil)
-        if SettingsManager.shared.isHistoryAudioEnabled {
-            _ = AudioRecorderManager.shared.stopRecording()
-        }
-        currentAudioFilename = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            HUDViewModel.shared.isVisible = false
-            HUDPanel.shared.hide()
+    private func makeCoordinator() -> RecordingCoordinator {
+        RecordingCoordinator(
+            speech: speechManager,
+            hud: HUDController.shared,
+            injector: ClipboardManager.shared,
+            history: HistoryManager.shared,
+            audio: RecordingAudioStore(
+                start: {
+                    guard SettingsManager.shared.isHistoryAudioEnabled else { return nil }
+                    return AudioRecorderManager.shared.startRecording(identifier: "history")
+                },
+                stop: { AudioRecorderManager.shared.stopRecording(identifier: "history") }
+            ),
+            refinement: { text, completion in
+                SkillPlanner.shared.plan(for: text) { result in
+                    switch result {
+                    case .success(let calls):
+                        SkillExecutor.shared.execute(
+                            calls: calls, originalText: text, completion: completion)
+                    case .failure(let error):
+                        completion(.failure(error))
+                    }
+                }
+            },
+            cleanupEnabled: { SettingsManager.shared.isFillerRemovalEnabled },
+            vocabulary: { SettingsManager.shared.vocabulary },
+            keepInClipboard: { SettingsManager.shared.isCopyToClipboardEnabled },
+            antiMisclickDelay: {
+                let settings = SettingsManager.shared
+                return settings.isAntiMisclickEnabled ? settings.antiMisclickDelay : 0
+            },
+            onTranscriptCommitted: { [weak self] text in
+                self?.recordStatistics(for: text)
+            }
+        )
+    }
+
+    private func recordStatistics(for text: String) {
+        let wordCount = text.components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }.count
+        statisticsTodayCount += 1
+        statisticsTotalWords += wordCount
+    }
+
+    private func badgeColor(for state: RecordingCoordinator.State) -> NSColor? {
+        switch state {
+        case .idle: return nil
+        case .recording: return .systemRed
+        case .transcribing, .inserting: return .systemBlue
         }
     }
 
@@ -607,6 +510,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     @objc func pasteHistoryItem(_ sender: NSMenuItem) {
         guard let entry = sender.representedObject as? HistoryEntry else { return }
         let text = entry.refinedText ?? entry.originalText
+        // The target recorded for the last dictation may be stale by now.
+        ClipboardManager.shared.captureTarget()
         ClipboardManager.shared.pasteText(text, keepInClipboard: true)
     }
 

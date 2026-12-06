@@ -1,77 +1,53 @@
 import XCTest
+
 @testable import Spk
 
 final class OpenBrowserSkillTests: XCTestCase {
-    func testAllowedHTTPSURL() {
-        let skill = OpenBrowserSkill()
+    private var opened: [URL] = []
+
+    /// Opens nothing: records what the skill would have opened.
+    private func run(_ args: [String: String]) -> Result<Void, Error> {
+        opened = []
+        let skill = OpenBrowserSkill(openURL: { [weak self] url in self?.opened.append(url) })
         let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["url": "https://example.com"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
+        var result: Result<Void, Error>?
+        skill.execute(
+            context: SkillContext(originalText: "", text: ""), args: args
+        ) {
+            result = $0
             expectation.fulfill()
         }
         wait(for: [expectation], timeout: 1.0)
+        return result ?? .failure(NSError(domain: "test", code: 0))
+    }
+
+    func testAllowedHTTPSURL() {
+        _ = run(["url": "https://example.com"])
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://example.com"])
     }
 
     func testAllowedHTTPURL() {
-        let skill = OpenBrowserSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["url": "http://example.com"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["url": "http://example.com"])
+        XCTAssertEqual(opened.map(\.absoluteString), ["http://example.com"])
     }
 
     func testRejectsFileURL() {
-        let skill = OpenBrowserSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["url": "file:///etc/passwd"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            // Should fallback to Google instead of opening file URL
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["url": "file:///etc/passwd"])
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.google.com"])
     }
 
     func testRejectsJavaScriptURL() {
-        let skill = OpenBrowserSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["url": "javascript:alert(1)"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["url": "javascript:alert(1)"])
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.google.com"])
     }
 
     func testRejectsInvalidURL() {
-        let skill = OpenBrowserSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["url": "not-a-url"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["url": "not-a-url"])
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.google.com"])
     }
 
     func testFallbackWhenNoURLProvided() {
-        let skill = OpenBrowserSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: [:]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run([:])
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.google.com"])
     }
 }

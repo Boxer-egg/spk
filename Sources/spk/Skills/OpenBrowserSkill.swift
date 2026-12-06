@@ -2,6 +2,14 @@ import Foundation
 import Cocoa
 
 final class OpenBrowserSkill: Skill {
+    private let openURL: (URL) -> Void
+
+    /// The opener is injected so tests can assert which URL would be opened
+    /// without actually launching a browser.
+    init(openURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+        self.openURL = openURL
+    }
+
     var metadata: SkillMetadata {
         SkillMetadata(
             identifier: "open_browser",
@@ -20,7 +28,7 @@ final class OpenBrowserSkill: Skill {
         } else {
             targetURL = URL(string: "https://www.google.com")!
         }
-        NSWorkspace.shared.open(targetURL)
+        openURL(targetURL)
         completion(.success(()))
     }
 

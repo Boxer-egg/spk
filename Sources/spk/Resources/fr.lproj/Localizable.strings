@@ -75,3 +75,20 @@
 /* SpeechSettingsView */
 "speech.title" = "Reconnaissance vocale";
 "speech.engine.title" = "Moteur de reconnaissance";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "Esc à nouveau pour abandonner";
+"hud.refineFailed" = "Échec du raffinement IA, texte original collé";
+"hud.pasteBlockedAccessibility" = "Permission d’accessibilité manquante : texte copié, appuyez sur ⌘V";
+"hud.pasteBlockedSecureInput" = "Cette fenêtre bloque le collage automatique : texte copié, appuyez sur ⌘V";
+"general.cleanup.title" = "Supprimer les mots parasites";
+"general.cleanup.subtitle" = "Retire « euh », « hum » et similaires avant l’insertion";
+"general.vocabulary.title" = "Vocabulaire personnalisé";
+"general.vocabulary.subtitle" = "Noms souvent mal reconnus (séparés par des virgules)";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "Autorisation d’accessibilité requise";
+"perm.accessibility.message" = "Spk a besoin de l’accessibilité pour écouter votre raccourci et écrire dans d’autres apps. Activez Spk dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis réessayez.";
+"perm.accessibility.open" = "Ouvrir Réglages Système";
+"perm.accessibility.later" = "Plus tard";

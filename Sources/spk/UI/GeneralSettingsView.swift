@@ -62,6 +62,31 @@ struct GeneralSettingsView: View {
                             subtitle: localized("general.antimisclick.subtitle"),
                             isOn: $settings.isAntiMisclickEnabled
                         )
+
+                        Divider().padding(.leading, 12)
+
+                        toggleRow(
+                            title: localized("general.cleanup.title"),
+                            subtitle: localized("general.cleanup.subtitle"),
+                            isOn: $settings.isFillerRemovalEnabled
+                        )
+
+                        Divider().padding(.leading, 12)
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(localized("general.vocabulary.title"))
+                                .font(.system(size: 13, weight: .medium))
+                            Text(localized("general.vocabulary.subtitle"))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            TextField(
+                                localized("general.vocabulary.placeholder"),
+                                text: $settings.customVocabulary
+                            )
+                            .textFieldStyle(.roundedBorder)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                     }
                 }
 

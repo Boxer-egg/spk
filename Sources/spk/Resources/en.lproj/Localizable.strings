@@ -82,3 +82,20 @@
 /* SpeechSettingsView */
 "speech.title" = "Speech Recognition";
 "speech.engine.title" = "Recognition Engine";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "Esc again to discard";
+"hud.refineFailed" = "AI refinement failed, original pasted";
+"hud.pasteBlockedAccessibility" = "Accessibility permission missing — text copied, press ⌘V";
+"hud.pasteBlockedSecureInput" = "This window blocks auto-paste — text copied, press ⌘V";
+"general.cleanup.title" = "Remove Filler Words";
+"general.cleanup.subtitle" = "Drop “um”, “uh” and similar before inserting";
+"general.vocabulary.title" = "Custom Vocabulary";
+"general.vocabulary.subtitle" = "Names dictation often gets wrong (comma separated)";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "Accessibility Permission Required";
+"perm.accessibility.message" = "Spk needs Accessibility to listen for your shortcut and type into other apps. Enable Spk in System Settings → Privacy & Security → Accessibility, then try again.";
+"perm.accessibility.open" = "Open System Settings";
+"perm.accessibility.later" = "Later";

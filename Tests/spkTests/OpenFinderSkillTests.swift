@@ -1,78 +1,69 @@
 import XCTest
+
 @testable import Spk
 
 final class OpenFinderSkillTests: XCTestCase {
-    func testAllowedPathInHomeDirectory() {
-        let skill = OpenFinderSkill()
-        let homePath = FileManager.default.homeDirectoryForCurrentUser.path + "/Documents"
+    private var revealed: [URL] = []
+    private var openedFinder: [URL] = []
+
+    /// Opens nothing: records what would have been revealed/opened.
+    private func run(_ args: [String: String]) -> Result<Void, Error> {
+        revealed = []
+        openedFinder = []
+        let skill = OpenFinderSkill(
+            reveal: { [weak self] in self?.revealed.append($0) },
+            openFinder: { [weak self] in self?.openedFinder.append($0) }
+        )
         let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["path": homePath]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
+        var result: Result<Void, Error>?
+        skill.execute(
+            context: SkillContext(originalText: "", text: ""), args: args
+        ) {
+            result = $0
             expectation.fulfill()
         }
         wait(for: [expectation], timeout: 1.0)
+        return result ?? .failure(NSError(domain: "test", code: 0))
+    }
+
+    func testAllowedPathInHomeDirectory() {
+        let path = FileManager.default.homeDirectoryForCurrentUser.path + "/Documents"
+        _ = run(["path": path])
+        XCTAssertEqual(revealed.map(\.path), [path])
+        XCTAssertTrue(openedFinder.isEmpty)
     }
 
     func testAllowedPathInApplications() {
-        let skill = OpenFinderSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["path": "/Applications/Safari.app"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["path": "/Applications/Safari.app"])
+        XCTAssertEqual(revealed.map(\.path), ["/Applications/Safari.app"])
+        XCTAssertTrue(openedFinder.isEmpty)
     }
 
     func testRejectsPathTraversal() {
-        let skill = OpenFinderSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["path": "../../../etc/passwd"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            // Should fallback to opening Finder instead of the malicious path
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["path": "../../../etc/passwd"])
+        XCTAssertTrue(revealed.isEmpty)
+        XCTAssertEqual(
+            openedFinder.map(\.path), ["/System/Library/CoreServices/Finder.app"])
     }
 
     func testRejectsSystemPathOutsideAllowed() {
-        let skill = OpenFinderSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["path": "/etc/passwd"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["path": "/etc/passwd"])
+        XCTAssertTrue(revealed.isEmpty)
+        XCTAssertEqual(
+            openedFinder.map(\.path), ["/System/Library/CoreServices/Finder.app"])
     }
 
     func testRejectsRelativePathOutsideHome() {
-        let skill = OpenFinderSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: ["path": "/usr/bin/whoami"]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run(["path": "/usr/bin/whoami"])
+        XCTAssertTrue(revealed.isEmpty)
+        XCTAssertEqual(
+            openedFinder.map(\.path), ["/System/Library/CoreServices/Finder.app"])
     }
 
     func testFallbackWhenNoPathProvided() {
-        let skill = OpenFinderSkill()
-        let expectation = XCTestExpectation(description: "execute")
-        skill.execute(context: SkillContext(originalText: "", text: ""), args: [:]) { result in
-            if case .failure(let error) = result {
-                XCTFail("Unexpected failure: \(error)")
-            }
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
+        _ = run([:])
+        XCTAssertTrue(revealed.isEmpty)
+        XCTAssertEqual(
+            openedFinder.map(\.path), ["/System/Library/CoreServices/Finder.app"])
     }
 }

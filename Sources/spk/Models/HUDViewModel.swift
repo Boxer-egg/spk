@@ -7,6 +7,7 @@ enum HUDState {
     case refining
     case success
     case error
+    case confirmCancel
 }
 
 class HUDViewModel: ObservableObject {
