@@ -49,33 +49,29 @@ class HUDPanel: NSPanel {
     }
     
     func show() {
-        updateFrame()
+        positionFrame()
         self.alphaValue = 1
         self.orderFront(nil)
     }
-    
+
     func hide() {
         self.orderOut(nil)
     }
-    
-    func updateFrame() {
-        guard let hostingView = hostingView else { return }
-        
-        // Calculate the required size based on SwiftUI content
-        let targetSize = hostingView.intrinsicContentSize
-        if targetSize.width <= 0 || targetSize.height <= 0 { return }
-        
-        if let screen = NSScreen.main {
-            let screenRect = screen.visibleFrame
-            let x = (screenRect.width - targetSize.width) / 2 + screenRect.minX
-            let y = screenRect.minY + 40
-            
-            let newFrame = NSRect(x: x, y: y, width: targetSize.width, height: targetSize.height)
+
+    /// Fixed-size panel positioned once at the bottom-center of the screen.
+    /// The SwiftUI content (max ~794x302 incl. padding) lays out inside it, so
+    /// the window frame never churns as text/volume/state change — per-frame
+    /// resizing via intrinsicContentSize misbehaves on macOS 26+ (the panel
+    /// visibly drifts).
+    private func positionFrame() {
+        let panelSize = NSSize(width: 800, height: 320)
+        guard let screen = NSScreen.main else { return }
+        let screenRect = screen.visibleFrame
+        let x = (screenRect.width - panelSize.width) / 2 + screenRect.minX
+        let y = screenRect.minY + 40
+        let newFrame = NSRect(origin: NSPoint(x: x, y: y), size: panelSize)
+        if newFrame != self.frame {
             self.setFrame(newFrame, display: true, animate: false)
         }
-    }
-    
-    private func centerBottom() {
-        updateFrame()
     }
 }
