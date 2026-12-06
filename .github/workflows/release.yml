@@ -26,6 +26,11 @@ jobs:
 
       - name: Archive
         run: |
+          # The repo tracks a legacy spk.zip. On the runner's case-insensitive
+          # filesystem Spk.zip and spk.zip are the same file, so zipping without
+          # removing it first appends the new app to the old archive and the
+          # release ships both apps.
+          rm -f Spk.zip
           echo "Creating zip archive..."
           zip -r Spk.zip Spk.app
           echo "Zip file created:"
