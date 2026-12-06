@@ -21,6 +21,7 @@ package:
 	cp -R $(BUILD_DIR)/$(APP_NAME)_$(APP_NAME).bundle $(RESOURCES)/
 
 sign:
+	@./Scripts/setup-signing.sh
 	codesign --force --options runtime --entitlements entitlements.plist --sign "Spk Local Code Signing" $(APP_BUNDLE)
 
 clean:

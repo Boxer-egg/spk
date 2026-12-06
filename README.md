@@ -40,27 +40,7 @@ make all
 
 `make` 的签名步骤使用名为 **Spk Local Code Signing** 的自签名证书（非 ad-hoc 签名）。这样做是为了让签名身份保持稳定：macOS 的权限系统（TCC）按签名身份识别应用，ad-hoc 签名每次重新编译身份都会变，导致麦克风、辅助功能等授权全部失效；固定证书后，授权一次永久有效。
 
-首次构建前需要创建一次证书（约 10 秒）：
-
-```bash
-# 1. 生成自签名证书（含代码签名扩展用途）
-openssl req -x509 -newkey rsa:2048 -nodes \
-  -keyout /tmp/spk_cs.key -out /tmp/spk_cs.crt -days 3650 \
-  -subj "/CN=Spk Local Code Signing" \
-  -addext "extendedKeyUsage=codeSigning" \
-  -addext "keyUsage=critical,digitalSignature"
-
-# 2. 打包为 p12 并导入登录钥匙串
-openssl pkcs12 -export -out /tmp/spk_cs.p12 \
-  -inkey /tmp/spk_cs.key -in /tmp/spk_cs.crt -passout pass:spklocal
-security import /tmp/spk_cs.p12 -k ~/Library/Keychains/login.keychain-db \
-  -P spklocal -T /usr/bin/codesign
-
-# 3. 清理临时文件
-rm -f /tmp/spk_cs.key /tmp/spk_cs.crt /tmp/spk_cs.p12
-```
-
-之后 `make` 即可正常签名。首次签名时钥匙串可能弹出「codesign 想使用密钥」的提示，点「始终允许」即可。
+**无需手动操作**：证书不存在时 `make` 会自动调用 [Scripts/setup-signing.sh](Scripts/setup-signing.sh) 创建（10 年有效期）。首次签名时钥匙串可能弹出「codesign 想使用密钥」的提示，点「始终允许」即可。
 
 > **如果更换了证书**：签名身份变化会让旧授权失效，需要执行 `tccutil reset All com.box.spk` 清除旧记录后重新授权。
 
