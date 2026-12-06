@@ -47,6 +47,17 @@ make all
 
 > **如果更换了证书**：签名身份变化会让旧授权失效，需要执行 `tccutil reset All com.box.spk` 清除旧记录后重新授权。
 
+### CI 发布签名
+
+GitHub Actions 从仓库 secrets 导入同一张证书，因此 Release 产物的签名身份与本地构建一致：
+
+| Secret | 内容 |
+| --- | --- |
+| `SIGNING_CERT_P12` | `Spk Local Code Signing` 的 p12，base64 编码 |
+| `SIGNING_CERT_PASSWORD` | 导出 p12 时设置的密码 |
+
+未配置这两个 secret 时会自动回退为 ad-hoc 签名，发布流程不会中断。
+
 ## 权限要求
 
 首次启动需授权以下系统权限（系统设置 → 隐私与安全性）：
