@@ -21,8 +21,13 @@ package:
 	cp -R $(BUILD_DIR)/$(APP_NAME)_$(APP_NAME).bundle $(RESOURCES)/
 
 sign:
-	@./Scripts/setup-signing.sh
-	codesign --force --options runtime --entitlements entitlements.plist --sign "Spk Local Code Signing" $(APP_BUNDLE)
+	@if [ -n "$$CI" ]; then \
+		echo "CI build: signing ad-hoc (no keychain identity on the runner)"; \
+		codesign --force --options runtime --entitlements entitlements.plist --sign - $(APP_BUNDLE); \
+	else \
+		./Scripts/setup-signing.sh; \
+		codesign --force --options runtime --entitlements entitlements.plist --sign "Spk Local Code Signing" $(APP_BUNDLE); \
+	fi
 
 clean:
 	rm -rf .build $(APP_BUNDLE)
