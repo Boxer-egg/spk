@@ -14,6 +14,8 @@ class SpeechManager: NSObject {
 
     private var currentProvider: SpeechRecognitionProvider?
     private var audioEngine = AVAudioEngine()
+    private let relay = AudioBufferRelay()
+    private var tapBuffers = 0
 
     private var currentLanguage: Language = .zhCN
 
@@ -31,6 +33,8 @@ class SpeechManager: NSObject {
     }
 
     func startRecording() throws {
+        relay.reset()
+
         if currentProvider != nil {
             currentProvider?.stop()
             currentProvider = nil
@@ -74,6 +78,7 @@ class SpeechManager: NSObject {
         do {
             try startEngineWithTimeout()
         } catch {
+            relay.reset()
             audioEngine.inputNode.removeTap(onBus: 0)
             rebuildEngine()
             AudioDeviceManager.shared.bindEngine(audioEngine, toDeviceUID: SettingsManager.shared.selectedInputDeviceUID)
@@ -88,12 +93,21 @@ class SpeechManager: NSObject {
         }
 
         try provider.start(audioEngine: audioEngine)
+
+        // Flush whatever was captured while the provider was still attaching.
+        relay.attach { [weak self] buffer in
+            self?.currentProvider?.consumeAudioBuffer(buffer)
+        }
+        Diag.log("speech attach provider=\(type(of: provider)) tapBuffers=\(tapBuffers)")
     }
 
     func stopRecording() {
+        Diag.log("speech stop tapBuffers=\(tapBuffers)")
         currentProvider?.stop()
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
+        // Nothing can consume buffers now; drop them and detach the sink.
+        relay.reset()
     }
 
     /// Rebuilds the audio engine so inputNode picks up the new device's format.
@@ -107,7 +121,8 @@ class SpeechManager: NSObject {
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
             self.updateVolume(from: buffer)
-            self.currentProvider?.consumeAudioBuffer(buffer)
+            self.tapBuffers += 1
+            self.relay.receive(buffer)
         }
     }
 

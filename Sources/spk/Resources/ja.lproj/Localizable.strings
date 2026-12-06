@@ -75,3 +75,20 @@
 /* SpeechSettingsView */
 "speech.title" = "音声認識";
 "speech.engine.title" = "認識エンジン";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "Esc をもう一度で破棄";
+"hud.refineFailed" = "AI 整形に失敗したため原文を貼り付けました";
+"hud.pasteBlockedAccessibility" = "アクセシビリティ権限がありません。コピーしました。⌘V で貼り付け";
+"hud.pasteBlockedSecureInput" = "このウインドウは自動貼り付けをブロックします。コピーしました。⌘V で貼り付け";
+"general.cleanup.title" = "フィラーを除去";
+"general.cleanup.subtitle" = "挿入前に「えー」「あの」などを取り除きます";
+"general.vocabulary.title" = "カスタム語彙";
+"general.vocabulary.subtitle" = "誤認識されやすい固有名詞（カンマ区切り）";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "アクセシビリティ権限が必要です";
+"perm.accessibility.message" = "Spk がショートカットを監視し、他のアプリに入力するにはアクセシビリティ権限が必要です。「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Spk を有効にしてから再試行してください。";
+"perm.accessibility.open" = "システム設定を開く";
+"perm.accessibility.later" = "後で";

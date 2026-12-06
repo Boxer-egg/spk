@@ -83,3 +83,20 @@
 /* SpeechSettingsView */
 "speech.title" = "语音识别";
 "speech.engine.title" = "识别引擎";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "再按 Esc 丢弃";
+"hud.refineFailed" = "AI 精炼失败，已粘贴原文";
+"hud.pasteBlockedAccessibility" = "缺少辅助功能权限，已复制，请按 ⌘V 粘贴";
+"hud.pasteBlockedSecureInput" = "当前窗口禁止自动粘贴，已复制，请按 ⌘V 粘贴";
+"general.cleanup.title" = "自动去口水词";
+"general.cleanup.subtitle" = "插入前去掉“嗯”“呃”“um”等语气词";
+"general.vocabulary.title" = "自定义词汇";
+"general.vocabulary.subtitle" = "识别经常听错的人名或术语，用逗号分隔";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "需要辅助功能权限";
+"perm.accessibility.message" = "Spk 需要辅助功能权限才能监听快捷键并把文字输入到其他应用。请在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 Spk，然后重试。";
+"perm.accessibility.open" = "打开系统设置";
+"perm.accessibility.later" = "稍后";

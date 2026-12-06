@@ -75,3 +75,20 @@
 /* SpeechSettingsView */
 "speech.title" = "Reconocimiento de voz";
 "speech.engine.title" = "Motor de reconocimiento";
+
+/* Recording cleanup + insertion feedback */
+"hud.cancelConfirm" = "Esc otra vez para descartar";
+"hud.refineFailed" = "La mejora con IA falló; se pegó el original";
+"hud.pasteBlockedAccessibility" = "Falta permiso de Accesibilidad: texto copiado, pulsa ⌘V";
+"hud.pasteBlockedSecureInput" = "Esta ventana bloquea el pegado automático: texto copiado, pulsa ⌘V";
+"general.cleanup.title" = "Quitar muletillas";
+"general.cleanup.subtitle" = "Elimina «eh», «um» y similares antes de insertar";
+"general.vocabulary.title" = "Vocabulario personalizado";
+"general.vocabulary.subtitle" = "Nombres que la transcripción suele confundir (separados por comas)";
+"general.vocabulary.placeholder" = "Frigade, WhisperKit";
+
+/* Permission prompts */
+"perm.accessibility.title" = "Se requiere permiso de Accesibilidad";
+"perm.accessibility.message" = "Spk necesita Accesibilidad para detectar tu atajo y escribir en otras apps. Activa Spk en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad y vuelve a intentarlo.";
+"perm.accessibility.open" = "Abrir Ajustes del Sistema";
+"perm.accessibility.later" = "Más tarde";

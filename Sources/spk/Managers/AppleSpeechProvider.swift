@@ -22,6 +22,8 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
             throw AppleSpeechError.recognizerNotAvailable
         }
         
+        Diag.log("apple start locale=\(language.rawValue) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue) available=\(recognizer.isAvailable)")
+
         self.speechRecognizer = recognizer
         recognizer.delegate = self
 
@@ -46,6 +48,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
                     self.cleanup()
                 }
             } else if let error = error {
+                Diag.log("apple error=\(error.localizedDescription)")
                 if self.isStoppingIntentionally {
                     // User intentionally stopped recording; treat as normal finish.
                     self.delegate?.provider(self, didFinishWithText: "")

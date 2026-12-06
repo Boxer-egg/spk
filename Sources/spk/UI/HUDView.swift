@@ -20,6 +20,14 @@ struct HUDView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(.green)
                         .font(.system(size: 24))
+                } else if viewModel.state == .confirmCancel {
+                    Image(systemName: "escape")
+                        .foregroundColor(.orange)
+                        .font(.system(size: 24))
+                    Text(localized("hud.cancelConfirm"))
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.orange)
+                        .multilineTextAlignment(.center)
                 } else {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.orange)
@@ -33,7 +41,7 @@ struct HUDView: View {
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(viewModel.text.isEmpty ? (viewModel.state == .listening ? localized("hud.listening") : localized("hud.processing")) : viewModel.text)
+                        Text(viewModel.text.isEmpty ? (viewModel.state == .listening || viewModel.state == .confirmCancel ? localized("hud.listening") : localized("hud.processing")) : viewModel.text)
                             .font(.system(size: 15, weight: .medium, design: .rounded))
                             .lineSpacing(4)
                             .multilineTextAlignment(.leading)

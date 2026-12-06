@@ -2,6 +2,17 @@ import Foundation
 import Cocoa
 
 final class OpenFinderSkill: Skill {
+    private let reveal: (URL) -> Void
+    private let openFinder: (URL) -> Void
+
+    init(
+        reveal: @escaping (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
+        openFinder: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+    ) {
+        self.reveal = reveal
+        self.openFinder = openFinder
+    }
+
     var metadata: SkillMetadata {
         SkillMetadata(
             identifier: "open_finder",
@@ -16,9 +27,9 @@ final class OpenFinderSkill: Skill {
     func execute(context: SkillContext, args: [String: String], completion: @escaping (Result<Void, Error>) -> Void) {
         if let path = args["path"], Self.isAllowedPath(path) {
             let url = URL(fileURLWithPath: path)
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+            reveal(url)
         } else {
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"))
+            openFinder(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"))
         }
         completion(.success(()))
     }

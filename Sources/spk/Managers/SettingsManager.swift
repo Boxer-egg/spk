@@ -124,6 +124,29 @@ class SettingsManager: ObservableObject {
         }
     }
 
+    @Published var isFillerRemovalEnabled: Bool {
+        didSet {
+            config["isFillerRemovalEnabled"] = isFillerRemovalEnabled
+            saveConfig()
+        }
+    }
+
+    /// Comma / semicolon / newline separated. Split lazily so edits take effect
+    /// on the next dictation without a restart.
+    @Published var customVocabulary: String {
+        didSet {
+            config["customVocabulary"] = customVocabulary
+            saveConfig()
+        }
+    }
+
+    var vocabulary: [String] {
+        customVocabulary
+            .split(whereSeparator: { ",\n;，；、".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     @Published var antiMisclickDelay: Double {
         didSet {
             config["antiMisclickDelay"] = antiMisclickDelay
@@ -157,6 +180,8 @@ class SettingsManager: ObservableObject {
         self.selectedInputDeviceUID = config["selectedInputDeviceUID"] as? String ?? ""
         self.isAntiMisclickEnabled = (config["isAntiMisclickEnabled"] as? Bool) ?? true
         self.antiMisclickDelay = (config["antiMisclickDelay"] as? Double) ?? 0.25
+        self.isFillerRemovalEnabled = (config["isFillerRemovalEnabled"] as? Bool) ?? true
+        self.customVocabulary = config["customVocabulary"] as? String ?? ""
 
         // Speech Recognition
         self.selectedSpeechProvider = config["selectedSpeechProvider"] as? String ?? "apple"
@@ -181,6 +206,8 @@ class SettingsManager: ObservableObject {
         config["selectedInputDeviceUID"] = selectedInputDeviceUID
         config["isAntiMisclickEnabled"] = isAntiMisclickEnabled
         config["antiMisclickDelay"] = antiMisclickDelay
+        config["isFillerRemovalEnabled"] = isFillerRemovalEnabled
+        config["customVocabulary"] = customVocabulary
         config["selectedSpeechProvider"] = selectedSpeechProvider
         config["doubaoAppId"] = doubaoAppId
         config["doubaoAccessToken"] = doubaoAccessToken
