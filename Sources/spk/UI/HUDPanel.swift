@@ -8,7 +8,7 @@ class HUDPanel: NSPanel {
     
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), // Initial small size, will resize
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 160),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -24,27 +24,30 @@ class HUDPanel: NSPanel {
         self.appearance = NSAppearance(named: .vibrantDark)
         
         setupHostingView()
+        positionFrame()
     }
     
     private func setupHostingView() {
-        let view = HUDView()
-        let hosting = NSHostingView(rootView: view)
+        // Pin the hosting view to a dedicated container: assigning it as
+        // contentView first and pinning it to self.contentView constrained it
+        // to itself, so hosting and the window ended up at different sizes.
+        let container = NSView()
+        let hosting = NSHostingView(rootView: HUDView())
         hosting.translatesAutoresizingMaskIntoConstraints = false
         
         // Ensure the hosting view itself doesn't have an opaque background
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = .clear
         
-        self.contentView = hosting
+        self.contentView = container
+        container.addSubview(hosting)
         self.hostingView = hosting
         
-        // Use constraints to let the hosting view determine its own size,
-        // but we'll manually update the window frame to match it.
         NSLayoutConstraint.activate([
-            hosting.leadingAnchor.constraint(equalTo: self.contentView!.leadingAnchor),
-            hosting.trailingAnchor.constraint(equalTo: self.contentView!.trailingAnchor),
-            hosting.topAnchor.constraint(equalTo: self.contentView!.topAnchor),
-            hosting.bottomAnchor.constraint(equalTo: self.contentView!.bottomAnchor)
+            hosting.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            hosting.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            hosting.topAnchor.constraint(equalTo: container.topAnchor),
+            hosting.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         ])
     }
     
@@ -59,12 +62,10 @@ class HUDPanel: NSPanel {
     }
 
     /// Fixed-size panel positioned once at the bottom-center of the screen.
-    /// The SwiftUI content (max ~794x302 incl. padding) lays out inside it, so
-    /// the window frame never churns as text/volume/state change — per-frame
-    /// resizing via intrinsicContentSize misbehaves on macOS 26+ (the panel
-    /// visibly drifts).
+    /// The SwiftUI content lays out inside it without resizing the window, so
+    /// per-frame resizing via intrinsicContentSize can't make it drift on macOS 26+.
     private func positionFrame() {
-        let panelSize = NSSize(width: 800, height: 320)
+        let panelSize = NSSize(width: 320, height: 160)
         guard let screen = NSScreen.main else { return }
         let screenRect = screen.visibleFrame
         let x = (screenRect.width - panelSize.width) / 2 + screenRect.minX
