@@ -17,10 +17,10 @@
 - **Coordinator/RecordingCoordinator.swift:** Dictation state machine (`idle / recording / transcribing / inserting`). Owns the press → transcribe → clean → insert flow; all system dependencies are protocols (`SpeechSession`, `HUDControlling`, `TextInjecting`, `HistoryStoring`) so it is unit-tested with fakes.
 - **Managers:**
   - `SettingsManager`: Centralized `ObservableObject` for all persistent settings.
-  - `KeyboardManager`: Low-level global key listener (Fn, Ctrl, Option).
-  - `SpeechManager`: Manages `AVAudioEngine` and `SFSpeechRecognizer`.
+  - `KeyboardManager`: Global `CGEventTap` listener for trigger keys (Fn, Ctrl, Option) and Escape (observed without swallowing it for two-step discard).
+  - `SpeechManager`: Manages `AVAudioEngine` and `SpeechRecognitionProvider`s, and feeds live audio to `AudioSpectrum`.
   - `AudioBufferRelay`: Holds audio captured before the speech provider attaches, then flushes it (keeps the first word).
-  - `EscapeMonitor`: Observes Escape (without swallowing it) for two-step discard.
+  - `AppleSpeechProvider` / `SpeechSegmentAccumulator`: On-device `SFSpeechRecognizer` that commits each utterance at pause boundaries and immediately continues with a fresh task, preserving earlier speech.
   - `ClipboardManager`: Clipboard-safe text insertion — four-event ⌘V, target app activation, modifier wait, Secure Input detection.
   - `FillerRemoval` / `DictionaryCorrection` / `TranscriptCleanup`: Deterministic, on-device clean-up before LLM refinement.
   - `LLMManager`: Handles OpenAI-compatible API calls for text refinement.

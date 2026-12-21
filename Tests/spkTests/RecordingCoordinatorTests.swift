@@ -23,13 +23,14 @@ private final class FakeHUD: HUDControlling {
     private(set) var phases: [HUDState] = []
     private(set) var texts: [String] = []
     private(set) var lastHideDelay: TimeInterval?
+    private(set) var lastLevels: [Float]?
 
     func show() { showCount += 1 }
     func hide() { hideCount += 1 }
     func hide(after delay: TimeInterval) { lastHideDelay = delay }
     func setPhase(_ phase: HUDState) { phases.append(phase) }
     func setText(_ text: String) { texts.append(text) }
-    func setLevel(_ level: Float) {}
+    func setLevels(_ levels: [Float]) { lastLevels = levels }
 }
 
 private final class FakeInjector: TextInjecting {

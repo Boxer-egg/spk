@@ -13,7 +13,7 @@ protocol HUDControlling: AnyObject {
     func hide(after delay: TimeInterval)
     func setPhase(_ phase: HUDState)
     func setText(_ text: String)
-    func setLevel(_ level: Float)
+    func setLevels(_ levels: [Float])
 }
 
 protocol TextInjecting: AnyObject {
@@ -132,6 +132,7 @@ final class RecordingCoordinator {
     }
 
     func handleEscape() {
+        Diag.log("coordinator escape state=\(state) hudShown=\(hudShown) armed=\(cancelArmed)")
         guard state == .recording, hudShown else { return }
 
         if cancelArmed {
@@ -159,9 +160,9 @@ final class RecordingCoordinator {
         hud.setText(text)
     }
 
-    func handleLevel(_ level: Float) {
+    func handleLevels(_ levels: [Float]) {
         guard state == .recording else { return }
-        hud.setLevel(level)
+        hud.setLevels(levels)
     }
 
     func handleFinal(_ raw: String) {

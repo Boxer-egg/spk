@@ -14,13 +14,13 @@ class HUDViewModel: ObservableObject {
     static let shared = HUDViewModel()
     
     @Published var text: String = ""
-    @Published var volume: Float = 0
+    @Published var levels: [Float] = Array(repeating: 0, count: AudioSpectrum.bandCount)
     @Published var state: HUDState = .listening
     @Published var isVisible: Bool = false
     
     func reset() {
         text = ""
-        volume = 0
+        levels = Array(repeating: 0, count: AudioSpectrum.bandCount)
         state = .listening
     }
 }

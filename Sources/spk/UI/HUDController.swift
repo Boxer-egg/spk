@@ -42,7 +42,7 @@ class HUDController: HUDControlling {
         HUDViewModel.shared.text = text
     }
 
-    func setLevel(_ level: Float) {
-        HUDViewModel.shared.volume = level
+    func setLevels(_ levels: [Float]) {
+        HUDViewModel.shared.levels = levels
     }
 }

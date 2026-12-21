@@ -4,7 +4,7 @@ import AVFoundation
 
 protocol SpeechManagerDelegate: AnyObject {
     func speechManager(_ manager: SpeechManager, didUpdateText text: String)
-    func speechManager(_ manager: SpeechManager, didUpdateVolume volume: Float)
+    func speechManager(_ manager: SpeechManager, didUpdateLevels levels: [Float])
     func speechManager(_ manager: SpeechManager, didFinishWithText text: String)
     func speechManager(_ manager: SpeechManager, didFailWithError error: Error)
 }
@@ -15,6 +15,7 @@ class SpeechManager: NSObject {
     private var currentProvider: SpeechRecognitionProvider?
     private var audioEngine = AVAudioEngine()
     private let relay = AudioBufferRelay()
+    private var spectrum = AudioSpectrum(sampleRate: 48_000)
     private var tapBuffers = 0
 
     private var currentLanguage: Language = .zhCN
@@ -118,9 +119,10 @@ class SpeechManager: NSObject {
     }
 
     private func installInputTap(on inputNode: AVAudioInputNode, format: AVAudioFormat) {
+        spectrum = AudioSpectrum(sampleRate: format.sampleRate)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
-            self.updateVolume(from: buffer)
+            self.updateLevels(from: buffer)
             self.tapBuffers += 1
             self.relay.receive(buffer)
         }
@@ -156,32 +158,29 @@ class SpeechManager: NSObject {
         }
     }
 
-    private func updateVolume(from buffer: AVAudioPCMBuffer) {
-        guard let channelData = buffer.floatChannelData?[0] else { return }
-        let frameLength = UInt(buffer.frameLength)
-        var sum: Float = 0
-        for i in 0..<Int(frameLength) {
-            sum += channelData[i] * channelData[i]
-        }
-        let rms = sqrt(sum / Float(frameLength))
-        let normalized = min(1.0, rms * 5.0)
+    private func updateLevels(from buffer: AVAudioPCMBuffer) {
+        guard let spectrum else { return }
+        let levels = spectrum.analyze(buffer)
         DispatchQueue.main.async {
-            self.delegate?.speechManager(self, didUpdateVolume: normalized)
+            self.delegate?.speechManager(self, didUpdateLevels: levels)
         }
     }
 }
 
 extension SpeechManager: SpeechRecognitionProviderDelegate {
     func provider(_ provider: SpeechRecognitionProvider, didUpdateText text: String) {
+        guard provider === currentProvider else { return }
         delegate?.speechManager(self, didUpdateText: text)
     }
 
     func provider(_ provider: SpeechRecognitionProvider, didFinishWithText text: String) {
+        guard provider === currentProvider else { return }
         delegate?.speechManager(self, didFinishWithText: text)
         currentProvider = nil
     }
 
     func provider(_ provider: SpeechRecognitionProvider, didFailWithError error: Error) {
+        guard provider === currentProvider else { return }
         delegate?.speechManager(self, didFailWithError: error)
         currentProvider = nil
     }

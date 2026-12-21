@@ -1,6 +1,6 @@
+import AVFoundation
 import Foundation
 import Speech
-import AVFoundation
 
 class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecognizerDelegate {
     weak var delegate: SpeechRecognitionProviderDelegate?
@@ -8,74 +8,172 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
     private var speechRecognizer: SFSpeechRecognizer?
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    var isStoppingIntentionally = false
+
+    // start/stop run on main, consumeAudioBuffer on the audio thread, and
+    // resultHandler on a Speech framework queue. Keep all mutable state under
+    // one lock and never call the delegate while holding it.
+    private let stateLock = NSLock()
+    private var _isStoppingIntentionally = false
+    private var accumulator = SpeechSegmentAccumulator()
+
+    var isStoppingIntentionally: Bool {
+        get {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            return _isStoppingIntentionally
+        }
+        set {
+            stateLock.lock()
+            _isStoppingIntentionally = newValue
+            stateLock.unlock()
+        }
+    }
 
     func start(audioEngine: AVAudioEngine) throws {
         let language = SettingsManager.shared.selectedLanguage
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.rawValue))
-        
-        guard let recognizer = recognizer else {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.rawValue)),
+            recognizer.isAvailable
+        else {
             throw AppleSpeechError.recognizerNotAvailable
         }
-        
-        if !recognizer.isAvailable {
-            throw AppleSpeechError.recognizerNotAvailable
-        }
-        
-        Diag.log("apple start locale=\(language.rawValue) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue) available=\(recognizer.isAvailable)")
 
-        self.speechRecognizer = recognizer
+        Diag.log(
+            "apple start locale=\(language.rawValue) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue) available=\(recognizer.isAvailable)"
+        )
+
+        stateLock.lock()
+        accumulator.reset()
+        _isStoppingIntentionally = false
+        speechRecognizer = recognizer
         recognizer.delegate = self
+        beginRequestLocked()
+        stateLock.unlock()
+    }
 
-        recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
-        guard let recognitionRequest = recognitionRequest else {
-            throw AppleSpeechError.unableToCreateRequest
+    /// Must be called with `stateLock` held.
+    private func beginRequestLocked() {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        // Never fall back to Apple's servers when on-device recognition is
+        // unavailable for the selected locale.
+        request.requiresOnDeviceRecognition = true
+
+        recognitionRequest = request
+        recognitionTask = speechRecognizer?.recognitionTask(with: request) { [weak self] result, error in
+            self?.handleResult(result, error: error, for: request)
+        }
+    }
+
+    private func handleResult(
+        _ result: SFSpeechRecognitionResult?, error: Error?,
+        for request: SFSpeechAudioBufferRecognitionRequest
+    ) {
+        stateLock.lock()
+        // A cancelled task from a previous utterance (or take) can still deliver
+        // a trailing callback; ignore anything not belonging to the live request.
+        guard request === recognitionRequest else {
+            stateLock.unlock()
+            return
         }
 
-        recognitionRequest.shouldReportPartialResults = true
-        
-        // Use on-device recognition if available for better performance and privacy
-        if #available(macOS 10.15, *) {
-            recognitionRequest.requiresOnDeviceRecognition = true
-        }
+        if let result {
+            if result.isFinal {
+                accumulator.commit(result.bestTranscription.formattedString)
 
-        recognitionTask = speechRecognizer?.recognitionTask(with: recognitionRequest) { [weak self] result, error in
-            guard let self = self else { return }
-            if let result = result {
-                self.delegate?.provider(self, didUpdateText: result.bestTranscription.formattedString)
-                if result.isFinal {
-                    self.delegate?.provider(self, didFinishWithText: result.bestTranscription.formattedString)
-                    self.cleanup()
+                if _isStoppingIntentionally {
+                    let finalText = accumulator.combined
+                    stateLock.unlock()
+                    Diag.log("apple final chars=\(finalText.count)")
+                    notifyFinish(finalText)
+                    cleanup()
+                    return
                 }
-            } else if let error = error {
-                Diag.log("apple error=\(error.localizedDescription)")
-                if self.isStoppingIntentionally {
-                    // User intentionally stopped recording; treat as normal finish.
-                    self.delegate?.provider(self, didFinishWithText: "")
-                } else {
+
+                // Mid-recording pause: `SFSpeechRecognizer` ends the task at
+                // every utterance boundary. Keep the microphone running and
+                // immediately attach a fresh task so the next sentence continues
+                // the same dictation instead of being dropped.
+                beginRequestLocked()
+                let partialText = accumulator.combined
+                stateLock.unlock()
+                Diag.log("apple segment boundary chars=\(partialText.count)")
+                notifyUpdate(partialText)
+            } else {
+                accumulator.partial = result.bestTranscription.formattedString
+                let partialText = accumulator.combined
+                stateLock.unlock()
+                notifyUpdate(partialText)
+            }
+            return
+        }
+
+        if let error {
+            Diag.log("apple error=\(error.localizedDescription)")
+            let stopping = _isStoppingIntentionally
+            // Silence timeouts ("No speech detected") either mean the user
+            // stopped right after a pause or hasn't spoken yet. Keep whatever
+            // was already recognized rather than wiping it with "".
+            let noSpeech = (error as NSError).code == 1110
+
+            if stopping {
+                let finalText = accumulator.combined
+                stateLock.unlock()
+                notifyFinish(finalText)
+                cleanup()
+            } else if noSpeech {
+                beginRequestLocked()
+                let partialText = accumulator.combined
+                stateLock.unlock()
+                notifyUpdate(partialText)
+            } else {
+                stateLock.unlock()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
                     self.delegate?.provider(self, didFailWithError: error)
                 }
-                self.cleanup()
+                cleanup()
             }
         }
     }
 
+    private func notifyUpdate(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.delegate?.provider(self, didUpdateText: text)
+        }
+    }
+
+    private func notifyFinish(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.delegate?.provider(self, didFinishWithText: text)
+        }
+    }
+
     func consumeAudioBuffer(_ buffer: AVAudioPCMBuffer) {
-        recognitionRequest?.append(buffer)
+        stateLock.lock()
+        let request = recognitionRequest
+        stateLock.unlock()
+        request?.append(buffer)
     }
 
     func stop() {
-        isStoppingIntentionally = true
-        // Signal the end of audio, allowing the task to finish processing the remaining buffers.
-        recognitionRequest?.endAudio()
+        stateLock.lock()
+        _isStoppingIntentionally = true
+        let request = recognitionRequest
+        stateLock.unlock()
+        // Signal the end of audio so the active task flushes its final segment.
+        request?.endAudio()
     }
 
     // Internal for testability
     func cleanup() {
+        stateLock.lock()
         recognitionTask?.cancel()
         recognitionRequest = nil
         recognitionTask = nil
-        isStoppingIntentionally = false
+        _isStoppingIntentionally = false
+        stateLock.unlock()
     }
 
     func speechRecognizer(_ speechRecognizer: SFSpeechRecognizer, availabilityDidChange available: Bool) {}
@@ -84,7 +182,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
 enum AppleSpeechError: Error, LocalizedError {
     case unableToCreateRequest
     case recognizerNotAvailable
-    
+
     var errorDescription: String? {
         switch self {
         case .unableToCreateRequest:

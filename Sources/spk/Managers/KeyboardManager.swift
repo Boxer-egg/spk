@@ -1,9 +1,11 @@
 import Cocoa
+import Carbon.HIToolbox
 import CoreGraphics
 
 protocol KeyboardManagerDelegate: AnyObject {
     func triggerPressed(down: Bool)
     func triggerToggled()
+    func escapePressed()
 }
 
 class KeyboardManager {
@@ -51,7 +53,8 @@ class KeyboardManager {
             NSLog("Spk ERROR: Application is not trusted for Accessibility — event tap will not receive events.")
         }
 
-        let eventMask = (1 << CGEventType.flagsChanged.rawValue)
+        let eventMask =
+            (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue)
 
         // passRetained increments the retain count so the callback never sees a dangling pointer.
         // The matching release is in deinit.
@@ -77,6 +80,8 @@ class KeyboardManager {
 
                 if type == .flagsChanged {
                     manager.handleFlagsChanged(event)
+                } else if type == .keyDown {
+                    manager.handleKeyDown(event)
                 }
 
                 return Unmanaged.passRetained(event)
@@ -149,5 +154,16 @@ class KeyboardManager {
             NSLog("Spk: trigger key detected (toggle mode).")
             delegate?.triggerToggled()
         }
+    }
+
+    // Internal for testability
+    func handleKeyDown(_ event: CGEvent) {
+        let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+        guard keyCode == UInt16(kVK_Escape) else { return }
+        // Observed at the HID tap so it works in every app (and our own
+        // windows) on macOS 26+, where global NSEvent key monitors are
+        // unreliable. The event is still passed on untouched.
+        Diag.log("escape keyDown")
+        delegate?.escapePressed()
     }
 }

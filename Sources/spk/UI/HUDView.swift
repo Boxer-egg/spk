@@ -4,7 +4,7 @@ struct HUDView: View {
     @ObservedObject var viewModel = HUDViewModel.shared
     @State private var idealTextHeight: CGFloat = 30
 
-    private let textColumnWidth: CGFloat = 202 // 280 - 28 hPad - 40 status - 10 spacing
+    private let textColumnWidth: CGFloat = 198 // 280 - 28 hPad - 44 status - 10 spacing
     private let maxTextHeight: CGFloat = 96
     private var isScrollable: Bool { idealTextHeight > maxTextHeight }
 
@@ -31,7 +31,7 @@ struct HUDView: View {
             // Status Indicator Area
             VStack(spacing: 6) {
                 if viewModel.state == .listening {
-                    WaveformView(volume: viewModel.volume)
+                    WaveformView(levels: viewModel.levels)
                 } else if viewModel.state == .processing || viewModel.state == .refining {
                     ProgressView()
                         .scaleEffect(0.7)
@@ -57,7 +57,7 @@ struct HUDView: View {
                         .font(.system(size: 20))
                 }
             }
-            .frame(width: 40)
+            .frame(width: 44)
             .padding(.top, 2)
             
             ScrollViewReader { proxy in

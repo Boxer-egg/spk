@@ -1,9 +1,11 @@
 import XCTest
+import Carbon.HIToolbox
 @testable import Spk
 
 fileprivate class MockKeyboardDelegate: KeyboardManagerDelegate {
     var pressedDown: Bool?
     var toggleCalled = false
+    var escapeCount = 0
 
     func triggerPressed(down: Bool) {
         pressedDown = down
@@ -11,6 +13,10 @@ fileprivate class MockKeyboardDelegate: KeyboardManagerDelegate {
 
     func triggerToggled() {
         toggleCalled = true
+    }
+
+    func escapePressed() {
+        escapeCount += 1
     }
 }
 
@@ -41,5 +47,29 @@ final class KeyboardManagerTests: XCTestCase {
         // Since we can't easily create CGEvent in tests, we test indirectly
         // by verifying the internal state tracking works
         XCTAssertTrue(manager.pressedKeys.isEmpty)
+    }
+
+    func testEscapeKeyDownNotifiesDelegate() throws {
+        let escape = try XCTUnwrap(
+            CGEvent(
+                keyboardEventSource: CGEventSource(stateID: .privateState),
+                virtualKey: CGKeyCode(kVK_Escape),
+                keyDown: true
+            )
+        )
+        manager.handleKeyDown(escape)
+        XCTAssertEqual(mockDelegate.escapeCount, 1)
+    }
+
+    func testOtherKeyDownDoesNotNotifyEscape() throws {
+        let aKey = try XCTUnwrap(
+            CGEvent(
+                keyboardEventSource: CGEventSource(stateID: .privateState),
+                virtualKey: CGKeyCode(kVK_ANSI_A),
+                keyDown: true
+            )
+        )
+        manager.handleKeyDown(aKey)
+        XCTAssertEqual(mockDelegate.escapeCount, 0)
     }
 }

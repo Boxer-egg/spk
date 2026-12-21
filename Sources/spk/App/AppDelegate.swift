@@ -19,7 +19,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     var statusItem: NSStatusItem?
     let keyboardManager = KeyboardManager()
     let speechManager = SpeechManager()
-    private let escapeMonitor = EscapeMonitor()
     lazy var coordinator = makeCoordinator()
 
     var settingsWindow: NSWindow?
@@ -56,10 +55,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         coordinator.onStateChanged = { [weak self] state in
             self?.updateMenuBarIcon(badgeColor: self?.badgeColor(for: state))
         }
-        escapeMonitor.onEscape = { [weak self] in
-            self?.coordinator.handleEscape()
-        }
-        escapeMonitor.start()
         promptForAccessibilityIfNeeded()
 
         // Register skills
@@ -317,13 +312,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         coordinator.toggle()
     }
 
+    func escapePressed() {
+        coordinator.handleEscape()
+    }
+
     // MARK: - SpeechManagerDelegate
     func speechManager(_ manager: SpeechManager, didUpdateText text: String) {
         coordinator.handlePartial(text)
     }
 
-    func speechManager(_ manager: SpeechManager, didUpdateVolume volume: Float) {
-        coordinator.handleLevel(volume)
+    func speechManager(_ manager: SpeechManager, didUpdateLevels levels: [Float]) {
+        coordinator.handleLevels(levels)
     }
 
     func speechManager(_ manager: SpeechManager, didFinishWithText text: String) {
