@@ -3,39 +3,78 @@ import XCTest
 @testable import Spk
 
 final class SpeechSegmentAccumulatorTests: XCTestCase {
-    func testPauseSegmentsAreKeptAlongsideTheNextUtterance() {
+    func testFiveSecondPauseKeepsBothUtterances() {
+        // Exact callback sequence captured from on-device SFSpeechRecognizer:
+        // "1234" is revised in place, placed on the timeline at 2.19 s, then
+        // "5678" starts a new utterance with firstTimestamp == 0 and 1 segment.
         var acc = SpeechSegmentAccumulator()
-        acc.partial = "1234"
-        acc.commit("1234")
+        acc.updatePartial("二", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("二三", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("234", segmentCount: 3, timelineStart: 0)
+        let splitOnPlace = acc.updatePartial("1234", segmentCount: 3, timelineStart: 2.19)
+        XCTAssertFalse(splitOnPlace, "timeline placement of the active utterance is not a new utterance")
+        XCTAssertEqual(acc.combined, "1234")
 
-        acc.partial = "5678"
+        let split = acc.updatePartial("五", segmentCount: 1, timelineStart: 0)
+        XCTAssertTrue(split)
+        XCTAssertEqual(acc.combined, "1234 五")
+
+        acc.updatePartial("五六", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("567", segmentCount: 3, timelineStart: 0)
+        acc.updatePartial("5678", segmentCount: 4, timelineStart: 0)
+        acc.finish("5678")
+
         XCTAssertEqual(acc.combined, "1234 5678")
     }
 
     func testMultiplePausesKeepEverySegmentInOrder() {
         var acc = SpeechSegmentAccumulator()
-        acc.commit("第一句话")
-        acc.commit("第二句话")
-        acc.partial = "第三句话"
+        acc.updatePartial("第一句话", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("第一句话", segmentCount: 2, timelineStart: 1.5)
+        acc.updatePartial("第二句话", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("第二句话", segmentCount: 2, timelineStart: 6.0)
+        acc.updatePartial("第三句话", segmentCount: 1, timelineStart: 0)
 
         XCTAssertEqual(acc.combined, "第一句话 第二句话 第三句话")
     }
 
-    func testEmptyBoundaryDoesNotAddWhitespace() {
+    func testContinuousSpeechWithRevisionsIsNotSplit() {
+        // Captured from continuous dictation: "今" -> "今天" -> "今天天" -> ...
         var acc = SpeechSegmentAccumulator()
-        acc.commit("   ")
-        acc.partial = ""
-        XCTAssertEqual(acc.combined, "")
+        acc.updatePartial("今", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("今天", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("今天天", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("今天天气", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("今天天气不错", segmentCount: 3, timelineStart: 0)
+        acc.updatePartial("今天天气不错我们一起去公园散步吧", segmentCount: 9, timelineStart: 0)
+        acc.finish("今天天气不错我们一起去公园散步吧")
 
-        acc.commit("1234")
-        acc.commit("")
+        XCTAssertEqual(acc.combined, "今天天气不错我们一起去公园散步吧")
+    }
+
+    func testRetroactiveCorrectionDuringActiveUtteranceDoesNotSplit() {
+        // Digits are often rewritten mid-utterance ("一二" -> "123").
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("一二", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("123", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("1234", segmentCount: 2, timelineStart: 0)
+
+        XCTAssertEqual(acc.combined, "1234")
+    }
+
+    func testStopAfterPauseWithoutFinalCallbackKeepsCommittedText() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("1234", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("1234", segmentCount: 2, timelineStart: 2.0)
+        acc.commitPartial()
+
         XCTAssertEqual(acc.combined, "1234")
     }
 
     func testResetClearsCommittedAndPartialText() {
         var acc = SpeechSegmentAccumulator()
-        acc.commit("1234")
-        acc.partial = "5678"
+        acc.updatePartial("1234", segmentCount: 2, timelineStart: 0)
+        acc.finish("1234")
         acc.reset()
 
         XCTAssertEqual(acc.combined, "")

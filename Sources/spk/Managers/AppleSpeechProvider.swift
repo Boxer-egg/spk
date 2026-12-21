@@ -77,33 +77,34 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
         }
 
         if let result {
+            let transcription = result.bestTranscription
+            let timelineStart = transcription.segments.first?.timestamp ?? 0
+
             if result.isFinal {
-                accumulator.commit(result.bestTranscription.formattedString)
-
-                if _isStoppingIntentionally {
-                    let finalText = accumulator.combined
-                    stateLock.unlock()
-                    Diag.log("apple final chars=\(finalText.count)")
-                    notifyFinish(finalText)
-                    cleanup()
-                    return
-                }
-
-                // Mid-recording pause: `SFSpeechRecognizer` ends the task at
-                // every utterance boundary. Keep the microphone running and
-                // immediately attach a fresh task so the next sentence continues
-                // the same dictation instead of being dropped.
-                beginRequestLocked()
-                let partialText = accumulator.combined
+                accumulator.finish(transcription.formattedString)
+                let finalText = accumulator.combined
                 stateLock.unlock()
-                Diag.log("apple segment boundary chars=\(partialText.count)")
-                notifyUpdate(partialText)
-            } else {
-                accumulator.partial = result.bestTranscription.formattedString
-                let partialText = accumulator.combined
-                stateLock.unlock()
-                notifyUpdate(partialText)
+                Diag.log("apple final chars=\(finalText.count)")
+                notifyFinish(finalText)
+                cleanup()
+                return
             }
+
+            // On-device `SFSpeechRecognizer` never emits `isFinal` on a pause:
+            // after ~2 s of silence it places the finished utterance on the
+            // timeline and then resets `bestTranscription` to the next one.
+            // Commit the finished utterance before it gets overwritten.
+            let startedNewUtterance = accumulator.updatePartial(
+                transcription.formattedString,
+                segmentCount: transcription.segments.count,
+                timelineStart: timelineStart
+            )
+            let partialText = accumulator.combined
+            stateLock.unlock()
+            if startedNewUtterance {
+                Diag.log("apple utterance boundary total chars=\(partialText.count)")
+            }
+            notifyUpdate(partialText)
             return
         }
 
@@ -116,6 +117,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
             let noSpeech = (error as NSError).code == 1110
 
             if stopping {
+                accumulator.commitPartial()
                 let finalText = accumulator.combined
                 stateLock.unlock()
                 notifyFinish(finalText)
