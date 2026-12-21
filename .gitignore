@@ -9,3 +9,6 @@
 .worktrees/
 
 gha-creds-*.json
+
+# Local-only development notes
+LOCAL_DEV.md
