@@ -26,7 +26,8 @@ final class KeyboardManagerTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        manager = KeyboardManager()
+        // No global event tap or Accessibility prompt during unit tests.
+        manager = KeyboardManager(installEventTap: false)
         mockDelegate = MockKeyboardDelegate()
         manager.delegate = mockDelegate
     }

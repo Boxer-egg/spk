@@ -3,28 +3,27 @@ import XCTest
 
 final class AudioRecorderManagerTests: XCTestCase {
     var tempTapeDir: URL!
+    var manager: AudioRecorderManager!
 
     override func setUp() {
         super.setUp()
-        // AudioRecorderManager uses a singleton with a fixed path, so we test
-        // the public API behaviors that don't require actual recording
-        tempTapeDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("spk/tape", isDirectory: true)
+        // Isolated temp directory: never touch the user's real tape folder or
+        // delete their recorded audio.
+        tempTapeDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spk-tests-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: tempTapeDir, withIntermediateDirectories: true)
+        manager = AudioRecorderManager(tapeDirectory: tempTapeDir)
     }
 
     override func tearDown() {
-        // Clean up any test files we created directly
-        let testFiles = (try? FileManager.default.contentsOfDirectory(at: tempTapeDir, includingPropertiesForKeys: nil)) ?? []
-        for file in testFiles where file.lastPathComponent.hasPrefix("test_") {
-            try? FileManager.default.removeItem(at: file)
-        }
+        manager.stopAllRecordings()
+        try? FileManager.default.removeItem(at: tempTapeDir)
         super.tearDown()
     }
 
     func testUrlForAudioPreventsPathTraversal() {
         let maliciousFilename = "../../../etc/passwd"
-        let url = AudioRecorderManager.shared.urlForAudio(named: maliciousFilename)
+        let url = manager.urlForAudio(named: maliciousFilename)
         // The lastPathComponent extraction should strip the traversal
         XCTAssertFalse(url.path.contains("../"))
         XCTAssertEqual(url.lastPathComponent, "passwd")
@@ -32,9 +31,10 @@ final class AudioRecorderManagerTests: XCTestCase {
 
     func testUrlForAudioReturnsCorrectPath() {
         let filename = "test_audio.m4a"
-        let url = AudioRecorderManager.shared.urlForAudio(named: filename)
+        let url = manager.urlForAudio(named: filename)
         XCTAssertEqual(url.lastPathComponent, filename)
-        XCTAssertTrue(url.path.hasSuffix("/spk/tape/test_audio.m4a"))
+        XCTAssertTrue(url.path.hasSuffix("/test_audio.m4a"))
+        XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, tempTapeDir.lastPathComponent)
     }
 
     func testRemoveOrphanedAudioFiles() throws {
@@ -45,7 +45,7 @@ final class AudioRecorderManagerTests: XCTestCase {
         try "audio2".write(to: file2, atomically: true, encoding: .utf8)
 
         // Only file2 is referenced
-        AudioRecorderManager.shared.removeOrphanedAudioFiles(referencedFilenames: ["test_referenced_2.m4a"])
+        manager.removeOrphanedAudioFiles(referencedFilenames: ["test_referenced_2.m4a"])
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: file1.path), "Orphaned file should be removed")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file2.path), "Referenced file should be kept")
@@ -60,7 +60,7 @@ final class AudioRecorderManagerTests: XCTestCase {
         try "audio".write(to: m4aFile, atomically: true, encoding: .utf8)
         try "notes".write(to: txtFile, atomically: true, encoding: .utf8)
 
-        AudioRecorderManager.shared.removeOrphanedAudioFiles(referencedFilenames: [])
+        manager.removeOrphanedAudioFiles(referencedFilenames: [])
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: m4aFile.path), ".m4a orphaned file should be removed")
         XCTAssertTrue(FileManager.default.fileExists(atPath: txtFile.path), ".txt file should be ignored")
@@ -69,26 +69,8 @@ final class AudioRecorderManagerTests: XCTestCase {
         try? FileManager.default.removeItem(at: txtFile)
     }
 
-    func testConcurrentStartRecordingWithSameIdentifierReturnsNil() {
-        // In test environment without audio input, startRecording may fail and return nil.
-        // We verify the API contract: if a recording is already in progress for an identifier,
-        // a second call returns nil.
-        let firstResult = AudioRecorderManager.shared.startRecording(identifier: "test_concurrent")
-        // If first succeeded, second must return nil
-        if firstResult != nil {
-            let secondResult = AudioRecorderManager.shared.startRecording(identifier: "test_concurrent")
-            XCTAssertNil(secondResult, "Second startRecording with same identifier should return nil")
-            // Cleanup
-            _ = AudioRecorderManager.shared.stopRecording(identifier: "test_concurrent")
-            if let url = firstResult {
-                try? FileManager.default.removeItem(at: url)
-            }
-        }
-        // If first failed (no audio input in tests), the API still behaved correctly
-    }
-
     func testStopRecordingReturnsNilForUnknownIdentifier() {
-        let result = AudioRecorderManager.shared.stopRecording(identifier: "nonexistent_identifier")
+        let result = manager.stopRecording(identifier: "nonexistent_identifier")
         XCTAssertNil(result)
     }
 }

@@ -32,30 +32,56 @@ class ClipboardManager {
     private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
     private var targetApp: NSRunningApplication?
+    private let pasteboard: NSPasteboard
+    private let isAccessibilityTrusted: () -> Bool
+    private let isSecureInputEnabled: () -> Bool
+    private let secureInputHolderName: () -> String?
+    private let frontmostApplication: () -> NSRunningApplication?
+    private let postPasteKeystroke: () -> Void
+
+    /// Dependencies are injectable so unit tests can use a private pasteboard
+    /// and a stub keystroke sender instead of typing into the user's apps.
+    init(
+        pasteboard: NSPasteboard = .general,
+        isAccessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+        isSecureInputEnabled: @escaping () -> Bool = { SecureInput.isEnabled },
+        secureInputHolderName: @escaping () -> String? = { SecureInput.holderName() },
+        frontmostApplication: @escaping () -> NSRunningApplication? = {
+            NSWorkspace.shared.frontmostApplication
+        },
+        postPasteKeystroke: (() -> Void)? = nil
+    ) {
+        self.pasteboard = pasteboard
+        self.isAccessibilityTrusted = isAccessibilityTrusted
+        self.isSecureInputEnabled = isSecureInputEnabled
+        self.secureInputHolderName = secureInputHolderName
+        self.frontmostApplication = frontmostApplication
+        self.postPasteKeystroke = postPasteKeystroke ?? Self.postSyntheticCommandV
+    }
 
     /// Records which app to paste into. Called the moment recording starts,
     /// before the HUD appears, so the target can't be mistaken for our own panel.
     func captureTarget() {
-        targetApp = NSWorkspace.shared.frontmostApplication
+        targetApp = frontmostApplication()
     }
 
     func pasteText(
         _ text: String, keepInClipboard: Bool,
         completion: ((InjectionOutcome) -> Void)? = nil
     ) {
-        let saved = PasteboardSnapshot.capture()
+        let saved = PasteboardSnapshot.capture(pasteboard)
         let sessionID = UUID().uuidString
         let changeCount = placeOnClipboard(text, sessionID: sessionID, transient: !keepInClipboard)
 
         // Without Accessibility, synthetic events are dropped. Leave the text
         // where the user can still get at it.
-        guard AXIsProcessTrusted() else {
+        guard isAccessibilityTrusted() else {
             DispatchQueue.main.async { completion?(.leftOnClipboard) }
             return
         }
 
-        if SecureInput.isEnabled {
-            let holder = SecureInput.holderName()
+        if isSecureInputEnabled() {
+            let holder = secureInputHolderName()
             NSLog("Spk: paste blocked by secure input held by \(holder ?? "another app")")
             DispatchQueue.main.async { completion?(.blockedBySecureInput(holder)) }
             return
@@ -65,7 +91,7 @@ class ClipboardManager {
             guard let self else { return }
             self.waitForModifiersToClear {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Self.prePasteDelay) {
-                    self.postCommandV()
+                    self.postPasteKeystroke()
                     if !keepInClipboard {
                         self.scheduleRestore(saved, changeCount: changeCount, sessionID: sessionID)
                     }
@@ -76,7 +102,6 @@ class ClipboardManager {
     }
 
     private func placeOnClipboard(_ text: String, sessionID: String, transient: Bool) -> Int {
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         pasteboard.setString(sessionID, forType: Self.sessionType)
@@ -116,11 +141,24 @@ class ClipboardManager {
         poll()
     }
 
+    private func scheduleRestore(
+        _ saved: [[NSPasteboard.PasteboardType: Data]], changeCount: Int, sessionID: String
+    ) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay) {
+            // Only restore if the clipboard is still the one we wrote — the user
+            // may have copied something in the meantime.
+            guard self.pasteboard.changeCount == changeCount,
+                self.pasteboard.string(forType: Self.sessionType) == sessionID
+            else { return }
+            PasteboardSnapshot.restore(saved, to: self.pasteboard)
+        }
+    }
+
     /// Posts a full ⌘V as four events (Command down, V down, V up, Command up).
     /// A lone V with `.maskCommand` works for native apps, but Chromium/Electron
     /// rebuilds modifier state from the raw event stream and needs a genuine
     /// Command keyDown or the paste silently does nothing.
-    private func postCommandV() {
+    private static func postSyntheticCommandV() {
         // A private source has its own modifier state, so nothing ambient can
         // bleed into the events we create.
         guard let source = CGEventSource(stateID: .privateState) else { return }
@@ -145,20 +183,6 @@ class ClipboardManager {
         post(vKey, down: true, flags: commandFlags, after: step)
         post(vKey, down: false, flags: commandFlags, after: step * 2)
         post(commandKey, down: false, flags: [], after: step * 3)
-    }
-
-    private func scheduleRestore(
-        _ saved: [[NSPasteboard.PasteboardType: Data]], changeCount: Int, sessionID: String
-    ) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay) {
-            let pasteboard = NSPasteboard.general
-            // Only restore if the clipboard is still the one we wrote — the user
-            // may have copied something in the meantime.
-            guard pasteboard.changeCount == changeCount,
-                pasteboard.string(forType: Self.sessionType) == sessionID
-            else { return }
-            PasteboardSnapshot.restore(saved)
-        }
     }
 }
 

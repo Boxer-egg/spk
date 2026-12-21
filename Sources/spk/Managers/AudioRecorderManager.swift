@@ -10,10 +10,14 @@ class AudioRecorderManager {
 
     private let tapeDirectoryURL: URL
 
-    private init() {
-        let appSupportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let spkSupportDir = appSupportDir.appendingPathComponent("spk", isDirectory: true)
-        self.tapeDirectoryURL = spkSupportDir.appendingPathComponent("tape", isDirectory: true)
+    init(tapeDirectory: URL? = nil) {
+        if let tapeDirectory {
+            self.tapeDirectoryURL = tapeDirectory
+        } else {
+            let appSupportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            let spkSupportDir = appSupportDir.appendingPathComponent("spk", isDirectory: true)
+            self.tapeDirectoryURL = spkSupportDir.appendingPathComponent("tape", isDirectory: true)
+        }
         try? FileManager.default.createDirectory(at: tapeDirectoryURL, withIntermediateDirectories: true, attributes: nil)
     }
 

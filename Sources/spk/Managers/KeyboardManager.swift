@@ -19,16 +19,18 @@ class KeyboardManager {
 
     var pressedKeys = Set<CGKeyCode>()
 
-    init() {
-        setupEventTap()
-        // If the tap could not be created at launch (Accessibility not granted
-        // yet), retry whenever the app reactivates — granting the permission
-        // must not require a manual relaunch.
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(retryEventTap),
-            name: NSApplication.didBecomeActiveNotification,
-            object: nil)
+    init(installEventTap: Bool = true) {
+        if installEventTap {
+            setupEventTap()
+            // If the tap could not be created at launch (Accessibility not granted
+            // yet), retry whenever the app reactivates — granting the permission
+            // must not require a manual relaunch.
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(retryEventTap),
+                name: NSApplication.didBecomeActiveNotification,
+                object: nil)
+        }
     }
 
     @objc private func retryEventTap() {
