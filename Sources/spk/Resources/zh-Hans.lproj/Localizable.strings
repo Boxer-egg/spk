@@ -100,3 +100,7 @@
 "perm.accessibility.message" = "Spk 需要辅助功能权限才能监听快捷键并把文字输入到其他应用。请在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 Spk，然后重试。";
 "perm.accessibility.open" = "打开系统设置";
 "perm.accessibility.later" = "稍后";
+
+/* Input monitoring permission */
+"perm.inputMonitoring.title" = "需要输入监控权限";
+"perm.inputMonitoring.message" = "Spk 需要「输入监控」权限才能接收 Esc 键来取消听写。请在「系统设置 → 隐私与安全性 → 输入监控」中开启 Spk，然后回到应用即可。";

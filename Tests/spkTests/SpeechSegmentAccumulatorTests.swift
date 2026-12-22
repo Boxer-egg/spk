@@ -11,12 +11,12 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.updatePartial("二", segmentCount: 1, timelineStart: 0)
         acc.updatePartial("二三", segmentCount: 2, timelineStart: 0)
         acc.updatePartial("234", segmentCount: 3, timelineStart: 0)
-        let splitOnPlace = acc.updatePartial("1234", segmentCount: 3, timelineStart: 2.19)
-        XCTAssertFalse(splitOnPlace, "timeline placement of the active utterance is not a new utterance")
+        let placed = acc.updatePartial("1234", segmentCount: 3, timelineStart: 2.19)
+        XCTAssertEqual(placed, .updated, "timeline placement of the active utterance is not a new utterance")
         XCTAssertEqual(acc.combined, "1234")
 
         let split = acc.updatePartial("五", segmentCount: 1, timelineStart: 0)
-        XCTAssertTrue(split)
+        XCTAssertEqual(split, .newUtterance)
         XCTAssertEqual(acc.combined, "1234 五")
 
         acc.updatePartial("五六", segmentCount: 2, timelineStart: 0)
@@ -27,13 +27,41 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         XCTAssertEqual(acc.combined, "1234 5678")
     }
 
+    /// Regression for the intermittent case: the first utterance was short
+    /// (one segment), never received a timeline anchor, and was overwritten
+    /// when the next utterance arrived. Only the audio-derived pause reveals
+    /// the boundary.
+    func testSingleSegmentUnanchoredUtteranceIsKeptWhenAudioDetectedPause() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("第一句话说不合适", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("第一句话说不合适", segmentCount: 1, timelineStart: 0, pauseBefore: 0)
+
+        let outcome = acc.updatePartial(
+            "不合适了我找点其他的代替方案吧",
+            segmentCount: 1,
+            timelineStart: 0,
+            pauseBefore: 2.4
+        )
+        XCTAssertEqual(outcome, .newUtterance)
+        XCTAssertEqual(acc.combined, "第一句话说不合适 不合适了我找点其他的代替方案吧")
+    }
+
+    func testShortPauseWithoutDivergenceDoesNotSplit() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("123", segmentCount: 1, timelineStart: 0)
+        let outcome = acc.updatePartial("1234", segmentCount: 2, timelineStart: 0, pauseBefore: 2.4)
+        // New text extends the old one: the utterance was revised in place.
+        XCTAssertEqual(outcome, .updated)
+        XCTAssertEqual(acc.combined, "1234")
+    }
+
     func testMultiplePausesKeepEverySegmentInOrder() {
         var acc = SpeechSegmentAccumulator()
         acc.updatePartial("第一句话", segmentCount: 2, timelineStart: 0)
         acc.updatePartial("第一句话", segmentCount: 2, timelineStart: 1.5)
         acc.updatePartial("第二句话", segmentCount: 1, timelineStart: 0)
         acc.updatePartial("第二句话", segmentCount: 2, timelineStart: 6.0)
-        acc.updatePartial("第三句话", segmentCount: 1, timelineStart: 0)
+        acc.updatePartial("第三句话", segmentCount: 1, timelineStart: 0, pauseBefore: 1.8)
 
         XCTAssertEqual(acc.combined, "第一句话 第二句话 第三句话")
     }
@@ -60,6 +88,18 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.updatePartial("1234", segmentCount: 2, timelineStart: 0)
 
         XCTAssertEqual(acc.combined, "1234")
+    }
+
+    func testLatePlacementOfCommittedUtteranceIsIgnored() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("1234", segmentCount: 2, timelineStart: 2.0)
+        acc.updatePartial("5678", segmentCount: 1, timelineStart: 0, pauseBefore: 2.0)
+        XCTAssertEqual(acc.combined, "1234 5678")
+
+        // A late placement callback for the already committed "1234" arrives.
+        let outcome = acc.updatePartial("1234", segmentCount: 2, timelineStart: 2.0)
+        XCTAssertEqual(outcome, .ignoredStale)
+        XCTAssertEqual(acc.combined, "1234 5678")
     }
 
     func testStopAfterPauseWithoutFinalCallbackKeepsCommittedText() {

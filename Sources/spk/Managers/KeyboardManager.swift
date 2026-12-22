@@ -11,6 +11,7 @@ protocol KeyboardManagerDelegate: AnyObject {
 class KeyboardManager {
     weak var delegate: KeyboardManagerDelegate?
     private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
 
     private let fnKeyCode: CGKeyCode = 63
     private let leftCtrlCode: CGKeyCode = 59
@@ -18,23 +19,38 @@ class KeyboardManager {
     private let rightOptionCode: CGKeyCode = 61
 
     var pressedKeys = Set<CGKeyCode>()
+    private var hasListenAccessAtTapCreation = false
 
     init(installEventTap: Bool = true) {
         if installEventTap {
             setupEventTap()
-            // If the tap could not be created at launch (Accessibility not granted
-            // yet), retry whenever the app reactivates — granting the permission
-            // must not require a manual relaunch.
+            // Retry when the app activates and when any app activates (the user
+            // returns from System Settings after granting a permission), so new
+            // grants take effect without a relaunch.
             NotificationCenter.default.addObserver(
                 self,
                 selector: #selector(retryEventTap),
                 name: NSApplication.didBecomeActiveNotification,
                 object: nil)
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self,
+                selector: #selector(retryEventTap),
+                name: NSWorkspace.didActivateApplicationNotification,
+                object: nil)
         }
     }
 
     @objc private func retryEventTap() {
-        if eventTap == nil {
+        let listen = CGPreflightListenEventAccess()
+        if eventTap == nil || (!hasListenAccessAtTapCreation && listen) {
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: false)
+                eventTap = nil
+            }
+            if let source = runLoopSource {
+                CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
+                runLoopSource = nil
+            }
             setupEventTap()
         }
     }
@@ -43,14 +59,14 @@ class KeyboardManager {
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
-        // Balance the passRetained call made in setupEventTap
-        Unmanaged.passRetained(self).release()
     }
 
     private func setupEventTap() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
         let isAppTrusted = AXIsProcessTrustedWithOptions(options as CFDictionary)
 
+        let listenAccess = CGPreflightListenEventAccess()
+        Diag.log("tap setup trusted=\(isAppTrusted) inputMonitoring=\(listenAccess)")
         if !isAppTrusted {
             NSLog("Spk ERROR: Application is not trusted for Accessibility — event tap will not receive events.")
         }
@@ -58,9 +74,9 @@ class KeyboardManager {
         let eventMask =
             (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue)
 
-        // passRetained increments the retain count so the callback never sees a dangling pointer.
-        // The matching release is in deinit.
-        let retained = Unmanaged.passRetained(self).toOpaque()
+        // The app delegate owns this manager for the whole app lifetime, so a
+        // non-retaining pointer is safe and lets the tap be recreated cleanly.
+        let retained = Unmanaged.passUnretained(self).toOpaque()
 
         eventTap = CGEvent.tapCreate(
             tap: .cghidEventTap,
@@ -92,13 +108,13 @@ class KeyboardManager {
         )
 
         if let eventTap = eventTap {
-            let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
-            CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            runLoopSource = source
             CGEvent.tapEnable(tap: eventTap, enable: true)
+            hasListenAccessAtTapCreation = listenAccess
             NSLog("Spk: keyboard event tap installed.")
         } else {
-            // Release the retain since the tap was never created
-            Unmanaged.passUnretained(self).release()
             NSLog("Spk ERROR: CGEvent.tapCreate failed — check Accessibility permission for this app.")
         }
     }

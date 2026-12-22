@@ -92,3 +92,7 @@
 "perm.accessibility.message" = "Spk a besoin de l’accessibilité pour écouter votre raccourci et écrire dans d’autres apps. Activez Spk dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis réessayez.";
 "perm.accessibility.open" = "Ouvrir Réglages Système";
 "perm.accessibility.later" = "Plus tard";
+
+/* Input monitoring permission */
+"perm.inputMonitoring.title" = "Surveillance de l’entrée requise";
+"perm.inputMonitoring.message" = "Spk a besoin de la Surveillance de l’entrée pour recevoir la touche Échap et annuler la dictée. Activez Spk dans Réglages Système → Confidentialité et sécurité → Surveillance de l’entrée, puis revenez à votre app.";

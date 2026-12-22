@@ -92,3 +92,7 @@
 "perm.accessibility.message" = "Spk benötigt die Bedienungshilfen, um deinen Shortcut zu erkennen und in andere Apps zu tippen. Aktiviere Spk unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen und versuche es erneut.";
 "perm.accessibility.open" = "Systemeinstellungen öffnen";
 "perm.accessibility.later" = "Später";
+
+/* Input monitoring permission */
+"perm.inputMonitoring.title" = "Eingabeüberwachung erforderlich";
+"perm.inputMonitoring.message" = "Spk benötigt die Eingabeüberwachung, um die Esc-Taste zum Abbrechen des Diktats zu empfangen. Aktiviere Spk unter Systemeinstellungen → Datenschutz & Sicherheit → Eingabeüberwachung und kehre dann zur App zurück.";

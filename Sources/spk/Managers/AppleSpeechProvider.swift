@@ -15,6 +15,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
     private let stateLock = NSLock()
     private var _isStoppingIntentionally = false
     private var accumulator = SpeechSegmentAccumulator()
+    private var activity = SpeechActivityTracker()
 
     var isStoppingIntentionally: Bool {
         get {
@@ -43,6 +44,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
 
         stateLock.lock()
         accumulator.reset()
+        activity.reset()
         _isStoppingIntentionally = false
         speechRecognizer = recognizer
         recognizer.delegate = self
@@ -81,28 +83,57 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
             let timelineStart = transcription.segments.first?.timestamp ?? 0
 
             if result.isFinal {
+                if _isStoppingIntentionally {
+                    accumulator.finish(transcription.formattedString)
+                    let finalText = accumulator.combined
+                    stateLock.unlock()
+                    Diag.log("apple final chars=\(finalText.count)")
+                    notifyFinish(finalText)
+                    cleanup()
+                    return
+                }
+
+                // Some OS builds finalize a request on a long pause rather than
+                // resetting it. Commit this utterance and keep listening with a
+                // fresh task instead of ending the dictation.
                 accumulator.finish(transcription.formattedString)
-                let finalText = accumulator.combined
+                beginRequestLocked()
+                let partialText = accumulator.combined
                 stateLock.unlock()
-                Diag.log("apple final chars=\(finalText.count)")
-                notifyFinish(finalText)
-                cleanup()
+                Diag.log("apple mid-recording isFinal committed chars=\(partialText.count)")
+                notifyUpdate(partialText)
                 return
             }
 
-            // On-device `SFSpeechRecognizer` never emits `isFinal` on a pause:
-            // after ~2 s of silence it places the finished utterance on the
-            // timeline and then resets `bestTranscription` to the next one.
-            // Commit the finished utterance before it gets overwritten.
-            let startedNewUtterance = accumulator.updatePartial(
+            // On-device recognition can reset `bestTranscription` to the next
+            // utterance after a pause without ever sending isFinal. Commit the
+            // finished utterance before it is overwritten, using both the
+            // recognizer's timeline metadata and our own audio-derived pause.
+            let previousPartial = accumulator.partial
+            let resultSegmentCount = transcription.segments.count
+            let pauseBefore = activity.consumePendingPause()
+            let outcome = accumulator.updatePartial(
                 transcription.formattedString,
                 segmentCount: transcription.segments.count,
-                timelineStart: timelineStart
+                timelineStart: timelineStart,
+                pauseBefore: pauseBefore
             )
             let partialText = accumulator.combined
             stateLock.unlock()
-            if startedNewUtterance {
-                Diag.log("apple utterance boundary total chars=\(partialText.count)")
+            if outcome == .newUtterance {
+                Diag.log(
+                    "apple utterance boundary total chars=\(partialText.count) pause=\(String(format: "%.1f", pauseBefore)) segs=\(resultSegmentCount)"
+                )
+            } else if outcome == .updated, !previousPartial.isEmpty,
+                !transcription.formattedString.hasPrefix(previousPartial),
+                !previousPartial.hasPrefix(transcription.formattedString)
+            {
+                // Diagnostic: the text diverged but was not treated as a new
+                // utterance. If a half sentence ever goes missing, this line
+                // shows exactly what the recognizer reported.
+                Diag.log(
+                    "apple partial revision prev=\(previousPartial.count) new=\(transcription.formattedString.count) segs=\(transcription.segments.count) ts=\(String(format: "%.2f", timelineStart)) pause=\(String(format: "%.1f", pauseBefore))"
+                )
             }
             notifyUpdate(partialText)
             return
@@ -153,7 +184,20 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
     }
 
     func consumeAudioBuffer(_ buffer: AVAudioPCMBuffer) {
+        let frameCount = Int(buffer.frameLength)
+        var rms: Float = 0
+        if frameCount > 0, let channel = buffer.floatChannelData?[0] {
+            var sumSquares: Float = 0
+            for i in 0..<frameCount {
+                let sample = channel[i]
+                sumSquares += sample * sample
+            }
+            rms = sqrt(sumSquares / Float(frameCount))
+        }
+        let sampleRate = buffer.format.sampleRate > 0 ? buffer.format.sampleRate : 48_000
+
         stateLock.lock()
+        activity.ingest(sampleCount: frameCount, sampleRate: sampleRate, rms: rms)
         let request = recognitionRequest
         stateLock.unlock()
         request?.append(buffer)

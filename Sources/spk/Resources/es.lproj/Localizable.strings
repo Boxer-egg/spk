@@ -92,3 +92,7 @@
 "perm.accessibility.message" = "Spk necesita Accesibilidad para detectar tu atajo y escribir en otras apps. Activa Spk en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad y vuelve a intentarlo.";
 "perm.accessibility.open" = "Abrir Ajustes del Sistema";
 "perm.accessibility.later" = "Más tarde";
+
+/* Input monitoring permission */
+"perm.inputMonitoring.title" = "Se requiere Monitorización de entrada";
+"perm.inputMonitoring.message" = "Spk necesita Monitorización de entrada para recibir la tecla Esc y cancelar el dictado. Activa Spk en Ajustes del Sistema → Privacidad y seguridad → Monitorización de entrada y vuelve a tu app.";

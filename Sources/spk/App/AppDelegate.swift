@@ -56,6 +56,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             self?.updateMenuBarIcon(badgeColor: self?.badgeColor(for: state))
         }
         promptForAccessibilityIfNeeded()
+        promptForInputMonitoringIfNeeded()
 
         // Register skills
         SkillRegistry.shared.register(DefaultPasteSkill())
@@ -135,6 +136,32 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             let url = URL(
                 string:
                     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Input Monitoring is what lets the HID event tap see keyDown events
+    /// (Escape). Without it the trigger key still works via flagsChanged, so
+    /// the app looks healthy while Esc silently does nothing.
+    private func promptForInputMonitoringIfNeeded() {
+        guard !CGPreflightListenEventAccess() else { return }
+        Diag.log("input monitoring not granted; Escape key cannot be received")
+        let granted = CGRequestListenEventAccess()
+        Diag.log("input monitoring request result=\(granted)")
+        guard !granted else { return }
+
+        let alert = NSAlert()
+        alert.messageText = localized("perm.inputMonitoring.title")
+        alert.informativeText = localized("perm.inputMonitoring.message")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: localized("perm.accessibility.open"))
+        alert.addButton(withTitle: localized("perm.accessibility.later"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn,
+            let url = URL(
+                string:
+                    "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
         {
             NSWorkspace.shared.open(url)
         }

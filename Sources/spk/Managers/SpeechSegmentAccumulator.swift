@@ -2,14 +2,23 @@ import Foundation
 
 /// Joins the utterances of one dictation into a single transcript.
 ///
-/// On-device `SFSpeechRecognizer` does NOT emit `isFinal` on a pause. Instead,
-/// once a pause ends, it places the finished utterance on the timeline
-/// (`segments.first.timestamp > 0`, possibly retroactively revising its text)
-/// and then starts the next utterance with `segments.first.timestamp == 0` and
-/// `segments.count` reset to 1 — overwriting `bestTranscription` with only the
-/// new utterance. Tracking those transitions lets us commit each utterance
-/// before it gets overwritten.
+/// On-device `SFSpeechRecognizer` does not reliably emit `isFinal` on a pause.
+/// Instead, when a pause ends it may place the finished utterance on the
+/// timeline (`segments.first.timestamp > 0`, possibly revising its text) and
+/// then reset `bestTranscription` to the next utterance
+/// (`segments.first.timestamp == 0`, `segments.count` back to 1), overwriting
+/// earlier speech. Sometimes it resets before the previous utterance ever gets
+/// a timeline anchor, so we also take an audio-derived pause duration as a
+/// second signal.
 struct SpeechSegmentAccumulator {
+    enum Outcome: Equatable {
+        case updated
+        /// A new utterance started; the previous one was committed first.
+        case newUtterance
+        /// A late placement callback for an already committed utterance.
+        case ignoredStale
+    }
+
     private(set) var committed: [String] = []
     private(set) var partial: String = ""
 
@@ -23,27 +32,55 @@ struct SpeechSegmentAccumulator {
             .joined(separator: " ")
     }
 
-    /// Feeds a partial result. Returns `true` when a new utterance started
-    /// (the previous utterance was committed).
+    /// Feeds a partial result.
+    ///
+    /// - Parameters:
+    ///   - segmentCount: number of `SFTranscriptionSegment`s in this result
+    ///   - timelineStart: `segments.first.timestamp` (0 while the utterance is
+    ///     still being revised, > 0 once placed on the timeline)
+    ///   - pauseBefore: audio-derived pause (seconds) heard before this result's
+    ///     speech started
     @discardableResult
     mutating func updatePartial(
-        _ text: String, segmentCount: Int, timelineStart: TimeInterval
-    ) -> Bool {
+        _ text: String,
+        segmentCount: Int,
+        timelineStart: TimeInterval,
+        pauseBefore: TimeInterval = 0
+    ) -> Outcome {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
+        guard !trimmed.isEmpty else { return .updated }
 
-        if startsNewUtterance(trimmed, segmentCount: segmentCount, timelineStart: timelineStart) {
+        // Late placement of an utterance we already committed: never let it
+        // overwrite the utterance currently being built.
+        if timelineStart > 0, !partial.isEmpty, trimmed != partial,
+            committed.last == trimmed
+        {
+            return .ignoredStale
+        }
+
+        // If the new text contains the whole previous partial (prefix, suffix,
+        // or in the middle — e.g. "234" -> "1234"), treating it as an in-place
+        // revision cannot lose any recognized words, so do not split.
+        let extendsPrevious =
+            !partial.isEmpty
+            && (trimmed.hasPrefix(partial) || partial.hasPrefix(trimmed)
+                || trimmed.contains(partial) || partial.contains(trimmed))
+
+        if startsNewUtterance(
+            trimmed, segmentCount: segmentCount, timelineStart: timelineStart,
+            pauseBefore: pauseBefore, extendsPrevious: extendsPrevious)
+        {
             committed.append(partial)
             partial = trimmed
             partialSegmentCount = segmentCount
             partialTimelineStart = timelineStart
-            return true
+            return .newUtterance
         }
 
         partial = trimmed
         partialSegmentCount = segmentCount
         partialTimelineStart = timelineStart
-        return false
+        return .updated
     }
 
     /// Feeds the final result delivered after `endAudio()`.
@@ -79,28 +116,31 @@ struct SpeechSegmentAccumulator {
     }
 
     private func startsNewUtterance(
-        _ text: String, segmentCount: Int, timelineStart: TimeInterval
+        _ text: String, segmentCount: Int, timelineStart: TimeInterval,
+        pauseBefore: TimeInterval, extendsPrevious: Bool
     ) -> Bool {
-        guard !partial.isEmpty else { return false }
+        guard !partial.isEmpty, !extendsPrevious else { return false }
 
-        // Same utterance still being revised: shares its prefix with the
-        // previous partial (e.g. "123" -> "1234"), or the recognizer just
-        // placed the active utterance on the timeline ("234" -> "1234").
-        if text.hasPrefix(partial) || partial.hasPrefix(text) {
-            return false
-        }
         if timelineStart > 0 {
-            return false
-        }
-        let sharedPrefix = zip(text, partial).prefix { $0 == $1 }.count
-        if sharedPrefix >= 2 {
-            return false
+            // A placed result normally anchors the utterance it belongs to.
+            // Only treat it as new if the previous partial was already placed at
+            // an earlier anchor on the timeline.
+            return partialTimelineStart > 0 && timelineStart > partialTimelineStart + 0.2
         }
 
-        // Previous utterance was placed on the timeline and the recognizer
-        // moved on to a fresh utterance, or the segment list restarted.
-        let leftPlacedUtterance = partialTimelineStart > 0
-        let segmentListRestarted = partialSegmentCount >= 2 && segmentCount < partialSegmentCount
-        return leftPlacedUtterance || segmentListRestarted
+        // The previous utterance was already placed on the timeline and the
+        // recognizer moved on to an unplaced utterance.
+        if partialTimelineStart > 0 { return true }
+
+        // Segment list restarted (e.g. 3 -> 1).
+        if partialSegmentCount > 0, segmentCount < partialSegmentCount { return true }
+
+        // Audio says there was a real pause before this speech started, even if
+        // the recognizer never placed the previous utterance.
+        if pauseBefore >= SpeechActivityTracker.pauseThreshold { return true }
+
+        // No pause and no reset signal: this is an in-place revision such as
+        // "234" -> "1234" or "今天天" -> "今天天气".
+        return false
     }
 }
