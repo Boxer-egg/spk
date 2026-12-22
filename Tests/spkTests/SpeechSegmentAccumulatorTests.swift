@@ -46,6 +46,21 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         XCTAssertEqual(acc.combined, "第一句话说不合适 不合适了我找点其他的代替方案吧")
     }
 
+    /// Exact failure from 17:49: the next utterance started with "在", which
+    /// also appears inside the long previous sentence. It must not be treated
+    /// as an in-place revision that overwrites the whole previous utterance.
+    func testNextUtteranceStartingWithCharFromPreviousSentenceIsKept() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("这回再试试暂停5秒好的5秒到了", segmentCount: 6, timelineStart: 0)
+        let outcome = acc.updatePartial("在", segmentCount: 1, timelineStart: 0, pauseBefore: 1.3)
+        XCTAssertEqual(outcome, .newUtterance)
+        acc.updatePartial("在5", segmentCount: 2, timelineStart: 0)
+        acc.updatePartial("在5秒之后试试", segmentCount: 7, timelineStart: 0)
+        acc.finish("在5秒之后试试")
+
+        XCTAssertEqual(acc.combined, "这回再试试暂停5秒好的5秒到了 在5秒之后试试")
+    }
+
     func testShortPauseWithoutDivergenceDoesNotSplit() {
         var acc = SpeechSegmentAccumulator()
         acc.updatePartial("123", segmentCount: 1, timelineStart: 0)
@@ -109,6 +124,32 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.commitPartial()
 
         XCTAssertEqual(acc.combined, "1234")
+    }
+
+    func testFinishDoesNotShrinkTheLastPartial() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("无秒无秒", segmentCount: 4, timelineStart: 2.0)
+        acc.updatePartial("之后", segmentCount: 1, timelineStart: 0, pauseBefore: 1.0)
+        acc.updatePartial("之后试试", segmentCount: 3, timelineStart: 0)
+        acc.finish("之后")
+
+        XCTAssertEqual(acc.combined, "无秒无秒 之后试试")
+    }
+
+    func testTimelinePlacementDoesNotShrinkCurrentUtterance() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("5秒之后", segmentCount: 3, timelineStart: 0)
+        let outcome = acc.updatePartial("之后", segmentCount: 1, timelineStart: 13.44)
+        XCTAssertEqual(outcome, .updated)
+        XCTAssertEqual(acc.combined, "5秒之后")
+    }
+
+    func testFinishKeepsBetterLongerFinal() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("一二", segmentCount: 1, timelineStart: 0)
+        acc.finish("一二三四")
+
+        XCTAssertEqual(acc.combined, "一二三四")
     }
 
     func testResetClearsCommittedAndPartialText() {

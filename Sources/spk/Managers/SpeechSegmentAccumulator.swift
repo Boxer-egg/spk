@@ -58,13 +58,15 @@ struct SpeechSegmentAccumulator {
             return .ignoredStale
         }
 
-        // If the new text contains the whole previous partial (prefix, suffix,
-        // or in the middle — e.g. "234" -> "1234"), treating it as an in-place
-        // revision cannot lose any recognized words, so do not split.
+        // Only treat this as an in-place revision when the NEW text still
+        // contains the whole previous partial (e.g. "234" -> "1234"): nothing
+        // can be lost. The reverse (previous text contains the shorter new
+        // text) is NOT an extension: after a pause the next utterance's first
+        // character ("在") may appear somewhere inside the previous sentence
+        // ("...好的5秒到了" / "在5秒之后试试") and would otherwise overwrite it.
         let extendsPrevious =
             !partial.isEmpty
-            && (trimmed.hasPrefix(partial) || partial.hasPrefix(trimmed)
-                || trimmed.contains(partial) || partial.contains(trimmed))
+            && (trimmed.hasPrefix(partial) || trimmed.contains(partial))
 
         if startsNewUtterance(
             trimmed, segmentCount: segmentCount, timelineStart: timelineStart,
@@ -77,17 +79,39 @@ struct SpeechSegmentAccumulator {
             return .newUtterance
         }
 
-        partial = trimmed
+        // Placement of the active utterance can occasionally come back shorter
+        // than the last partial (e.g. "5秒之后" -> "之后"). Keep the fuller
+        // draft instead of dropping already-recognized words.
+        let placedShrink =
+            timelineStart > 0 && partialTimelineStart == 0 && partial.count > trimmed.count
+            && (partial.contains(trimmed) || partial.hasPrefix(trimmed))
+        partial = placedShrink ? partial : trimmed
         partialSegmentCount = segmentCount
         partialTimelineStart = timelineStart
         return .updated
     }
 
     /// Feeds the final result delivered after `endAudio()`.
+    ///
+    /// The final callback can occasionally be shorter than the last partial
+    /// (e.g. partial "之后试试" then final "之后"). Never replace a longer
+    /// partial with a shorter final that merely prefixes it.
     mutating func finish(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
+        if trimmed.isEmpty {
+            commit(partial)
+            return
+        }
+        if partial.isEmpty {
             commit(trimmed)
+            return
+        }
+        if trimmed.hasPrefix(partial) || trimmed.contains(partial) {
+            commit(trimmed)
+        } else if partial.hasPrefix(trimmed) || partial.contains(trimmed) {
+            commit(partial)
+        } else {
+            commit(trimmed.count >= partial.count ? trimmed : partial)
         }
     }
 
