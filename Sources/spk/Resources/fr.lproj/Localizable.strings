@@ -66,11 +66,15 @@
 "menu.permissions" = "Autorisations";
 "menu.permissions.granted" = "✓ Accordée";
 "menu.permissions.notGranted" = "✗ Non accordée";
-"menu.permissions.item" = "%@ : %@";
+"menu.permissions.purpose" = "Rôle : %@";
 "menu.permissions.microphone" = "Microphone";
+"menu.permissions.microphone.purpose" = "Enregistre votre voix";
 "menu.permissions.speechRecognition" = "Reconnaissance vocale";
+"menu.permissions.speechRecognition.purpose" = "Convertit la voix en texte";
 "menu.permissions.accessibility" = "Accessibilité";
+"menu.permissions.accessibility.purpose" = "Écoute le raccourci et colle le texte automatiquement";
 "menu.permissions.inputMonitoring" = "Surveillance de l’entrée";
+"menu.permissions.inputMonitoring.purpose" = "Reçoit Échap pour annuler la dictée";
 "menu.inputDevice" = "Périphérique d'entrée";
 "menu.inputDevice.systemDefault" = "Par défaut du système";
 "menu.history.paste" = "Coller";

@@ -69,11 +69,15 @@
 "menu.permissions" = "权限";
 "menu.permissions.granted" = "✓ 已获取";
 "menu.permissions.notGranted" = "✗ 未获取";
-"menu.permissions.item" = "%@：%@";
+"menu.permissions.purpose" = "用途：%@";
 "menu.permissions.microphone" = "麦克风";
+"menu.permissions.microphone.purpose" = "用于录制语音";
 "menu.permissions.speechRecognition" = "语音识别";
+"menu.permissions.speechRecognition.purpose" = "用于把语音转成文字";
 "menu.permissions.accessibility" = "辅助功能";
+"menu.permissions.accessibility.purpose" = "用于监听快捷键并自动粘贴文字";
 "menu.permissions.inputMonitoring" = "输入监控";
+"menu.permissions.inputMonitoring.purpose" = "用于接收 Esc 键取消听写";
 "menu.inputDevice" = "输入设备";
 "menu.inputDevice.systemDefault" = "系统默认";
 "menu.history.paste" = "粘贴此内容";

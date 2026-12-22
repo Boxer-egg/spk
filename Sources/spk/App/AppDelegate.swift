@@ -26,7 +26,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     var statsTodayItem: NSMenuItem?
     var statsWordsItem: NSMenuItem?
     var inputDeviceMenuItem: NSMenuItem?
-    private var permissionItems: [(kind: PermissionKind, item: NSMenuItem)] = []
+    private var permissionBlockItem: NSMenuItem?
     private var cancellables = Set<AnyCancellable>()
 
     private enum PermissionKind: String, CaseIterable {
@@ -36,6 +36,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         case inputMonitoring
 
         var titleKey: String { "menu.permissions.\(rawValue)" }
+        var purposeKey: String { "menu.permissions.\(rawValue).purpose" }
 
         var isGranted: Bool {
             switch self {
@@ -273,16 +274,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 keyEquivalent: ","))
 
         // Permissions
-        let permissionsHeaderItem = NSMenuItem(
-            title: localized("menu.permissions"), action: nil, keyEquivalent: "")
-        permissionsHeaderItem.isEnabled = false
-        menu.addItem(permissionsHeaderItem)
-        for kind in PermissionKind.allCases {
-            let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-            item.isEnabled = false
-            permissionItems.append((kind, item))
-            menu.addItem(item)
-        }
+        let permissionsItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        permissionsItem.isEnabled = false
+        permissionBlockItem = permissionsItem
+        menu.addItem(permissionsItem)
 
         // Statistics Items
         let todayItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -453,22 +448,27 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     func menuWillOpen(_ menu: NSMenu) {
         updateHistoryMenu()
         updateInputDeviceMenu()
-        updatePermissionItems()
+        updatePermissionBlock()
         statsTodayItem?.title = String(
             format: localized("menu.statistics.today"), statisticsTodayCount)
         statsWordsItem?.title = String(
             format: localized("menu.statistics.words"), statisticsTotalWords)
     }
 
-    private func updatePermissionItems() {
-        for (kind, item) in permissionItems {
-            let status =
-                kind.isGranted
-                ? localized("menu.permissions.granted")
-                : localized("menu.permissions.notGranted")
-            item.title = String(
-                format: localized("menu.permissions.item"), localized(kind.titleKey), status)
+    private func updatePermissionBlock() {
+        let rows = PermissionKind.allCases.map { kind in
+            PermissionMenuView.Row(
+                title: localized(kind.titleKey),
+                isGranted: kind.isGranted,
+                purpose: String(
+                    format: localized("menu.permissions.purpose"),
+                    localized(kind.purposeKey)))
         }
+        permissionBlockItem?.view = PermissionMenuView(
+            header: localized("menu.permissions"),
+            rows: rows,
+            grantedText: localized("menu.permissions.granted"),
+            notGrantedText: localized("menu.permissions.notGranted"))
     }
 
     private func updateInputDeviceMenu() {

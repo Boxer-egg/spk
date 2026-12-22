@@ -66,11 +66,15 @@
 "menu.permissions" = "権限";
 "menu.permissions.granted" = "✓ 取得済み";
 "menu.permissions.notGranted" = "✗ 未取得";
-"menu.permissions.item" = "%@：%@";
+"menu.permissions.purpose" = "用途：%@";
 "menu.permissions.microphone" = "マイク";
+"menu.permissions.microphone.purpose" = "音声の録音に使用";
 "menu.permissions.speechRecognition" = "音声認識";
+"menu.permissions.speechRecognition.purpose" = "音声をテキストに変換";
 "menu.permissions.accessibility" = "アクセシビリティ";
+"menu.permissions.accessibility.purpose" = "ショートカットの監視と自動貼り付けに使用";
 "menu.permissions.inputMonitoring" = "入力監視";
+"menu.permissions.inputMonitoring.purpose" = "Esc キーでディクテーションをキャンセルするために使用";
 "menu.inputDevice" = "入力デバイス";
 "menu.inputDevice.systemDefault" = "システムデフォルト";
 "menu.history.paste" = "貼り付け";

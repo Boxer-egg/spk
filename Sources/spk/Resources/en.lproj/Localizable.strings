@@ -68,11 +68,15 @@
 "menu.permissions" = "Permissions";
 "menu.permissions.granted" = "✓ Granted";
 "menu.permissions.notGranted" = "✗ Not Granted";
-"menu.permissions.item" = "%@: %@";
+"menu.permissions.purpose" = "Purpose: %@";
 "menu.permissions.microphone" = "Microphone";
+"menu.permissions.microphone.purpose" = "Records your voice";
 "menu.permissions.speechRecognition" = "Speech Recognition";
+"menu.permissions.speechRecognition.purpose" = "Turns speech into text";
 "menu.permissions.accessibility" = "Accessibility";
+"menu.permissions.accessibility.purpose" = "Listens for the shortcut and auto-pastes text";
 "menu.permissions.inputMonitoring" = "Input Monitoring";
+"menu.permissions.inputMonitoring.purpose" = "Receives Esc to cancel dictation";
 "menu.inputDevice" = "Input Device";
 "menu.inputDevice.systemDefault" = "System Default";
 "menu.history.paste" = "Paste";
