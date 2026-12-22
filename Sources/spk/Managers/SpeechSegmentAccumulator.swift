@@ -184,8 +184,13 @@ struct SpeechSegmentAccumulator {
         // recognizer moved on to an unplaced utterance.
         if partialTimelineStart > 0 { return true }
 
-        // Segment list restarted (e.g. 3 -> 1).
-        if partialSegmentCount > 0, segmentCount < partialSegmentCount { return true }
+        // Segment list restarted (e.g. 3 -> 1). The recognizer commonly lowers
+        // the segment count by one or two as it revises punctuation/wording of
+        // the SAME utterance (captured: 23 -> 22, no pause, same sentence).
+        // Treating every decrease as a reset committed that partial and then
+        // appended the revised full sentence again. Only a collapse all the
+        // way back to a single fresh segment is a boundary signal.
+        if partialSegmentCount > 1, segmentCount == 1 { return true }
 
         // Audio says there was a real pause before this speech started, even if
         // the recognizer never placed the previous utterance.

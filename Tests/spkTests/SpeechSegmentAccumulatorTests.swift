@@ -126,6 +126,51 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         XCTAssertEqual(acc.combined, "1234")
     }
 
+    /// Captured from 19:13: continuous dictation where the recognizer revised
+    /// wording with no pause. Its segment count fell (23 -> 22, then >27 -> 27)
+    /// while only the text was being rewritten. Those decreases were mistaken
+    /// for a fresh utterance, committing the previous partial and appending
+    /// the rewritten full sentence again (41, then 51 chars duplicated).
+    func testSegmentCountDecreaseDuringRevisionDoesNotDuplicateText() {
+        let first = "还有就是我刚刚回来的时候发现启动的是浏览器，但是它长相特别像C room，不知道是"
+        let firstCorrected =
+            "还有就是我刚刚回来的时候发现启动的是浏览器，但是它长相特别像Chrome，不知道是什么"
+        let second =
+            "还有就是我刚刚回来的时候发现启动的是浏览器，但是它长相特别像C room，不知道是什么原因，并且我的只"
+        let secondRevised =
+            "还有就是我刚刚回来的时候发现启动的是A G浏览器，但是它长相特别像Chrome不知道是什么原因，并且我"
+        let final =
+            "还有就是我刚刚回来的时候发现启动的是A G浏览器，但是它长相特别像Chrome不知道是什么原因，并且我的只是登录了YouTube的，这个并没有登录。"
+
+        var acc = SpeechSegmentAccumulator()
+        XCTAssertEqual(
+            acc.updatePartial(first, segmentCount: 23, timelineStart: 0), .updated)
+        XCTAssertEqual(
+            acc.updatePartial(firstCorrected, segmentCount: 22, timelineStart: 0), .updated)
+        XCTAssertEqual(acc.combined, firstCorrected)
+
+        XCTAssertEqual(
+            acc.updatePartial(second, segmentCount: 27, timelineStart: 0), .updated)
+        XCTAssertEqual(
+            acc.updatePartial(secondRevised, segmentCount: 26, timelineStart: 0), .updated)
+        XCTAssertEqual(acc.combined, secondRevised)
+
+        XCTAssertEqual(
+            acc.updatePartial(final, segmentCount: 34, timelineStart: 0), .updated)
+        acc.finish(final)
+        XCTAssertEqual(acc.combined, final)
+        XCTAssertEqual(acc.finalizedText, final)
+    }
+
+    func testCollapseToOneSegmentStillStartsANewUtterance() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("1234", segmentCount: 3, timelineStart: 0)
+        let outcome = acc.updatePartial("5678", segmentCount: 1, timelineStart: 0)
+
+        XCTAssertEqual(outcome, .newUtterance)
+        XCTAssertEqual(acc.combined, "1234，5678")
+    }
+
     func testFinishDoesNotShrinkTheLastPartial() {
         var acc = SpeechSegmentAccumulator()
         acc.updatePartial("无秒无秒", segmentCount: 4, timelineStart: 2.0)
