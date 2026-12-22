@@ -63,6 +63,14 @@
 "menu.quit" = "終了";
 "menu.statistics.today" = "今日：%d";
 "menu.statistics.words" = "総文字数：%d";
+"menu.permissions" = "権限";
+"menu.permissions.granted" = "✓ 取得済み";
+"menu.permissions.notGranted" = "✗ 未取得";
+"menu.permissions.item" = "%@：%@";
+"menu.permissions.microphone" = "マイク";
+"menu.permissions.speechRecognition" = "音声認識";
+"menu.permissions.accessibility" = "アクセシビリティ";
+"menu.permissions.inputMonitoring" = "入力監視";
 "menu.inputDevice" = "入力デバイス";
 "menu.inputDevice.systemDefault" = "システムデフォルト";
 "menu.history.paste" = "貼り付け";

@@ -63,6 +63,14 @@
 "menu.quit" = "Salir";
 "menu.statistics.today" = "Hoy: %d";
 "menu.statistics.words" = "Palabras totales: %d";
+"menu.permissions" = "Permisos";
+"menu.permissions.granted" = "✓ Concedido";
+"menu.permissions.notGranted" = "✗ No concedido";
+"menu.permissions.item" = "%@: %@";
+"menu.permissions.microphone" = "Micrófono";
+"menu.permissions.speechRecognition" = "Reconocimiento de voz";
+"menu.permissions.accessibility" = "Accesibilidad";
+"menu.permissions.inputMonitoring" = "Monitorización de entrada";
 "menu.inputDevice" = "Dispositivo de entrada";
 "menu.inputDevice.systemDefault" = "Predeterminado del sistema";
 "menu.history.paste" = "Pegar";

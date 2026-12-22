@@ -26,7 +26,30 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     var statsTodayItem: NSMenuItem?
     var statsWordsItem: NSMenuItem?
     var inputDeviceMenuItem: NSMenuItem?
+    private var permissionItems: [(kind: PermissionKind, item: NSMenuItem)] = []
     private var cancellables = Set<AnyCancellable>()
+
+    private enum PermissionKind: String, CaseIterable {
+        case microphone
+        case speechRecognition
+        case accessibility
+        case inputMonitoring
+
+        var titleKey: String { "menu.permissions.\(rawValue)" }
+
+        var isGranted: Bool {
+            switch self {
+            case .microphone:
+                return AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+            case .speechRecognition:
+                return SFSpeechRecognizer.authorizationStatus() == .authorized
+            case .accessibility:
+                return AXIsProcessTrusted()
+            case .inputMonitoring:
+                return CGPreflightListenEventAccess()
+            }
+        }
+    }
 
     private var statisticsTodayKey: String {
         let formatter = DateFormatter()
@@ -249,6 +272,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 title: localized("menu.settings"), action: #selector(openSettings),
                 keyEquivalent: ","))
 
+        // Permissions
+        let permissionsHeaderItem = NSMenuItem(
+            title: localized("menu.permissions"), action: nil, keyEquivalent: "")
+        permissionsHeaderItem.isEnabled = false
+        menu.addItem(permissionsHeaderItem)
+        for kind in PermissionKind.allCases {
+            let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            permissionItems.append((kind, item))
+            menu.addItem(item)
+        }
+
         // Statistics Items
         let todayItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         todayItem.isEnabled = false
@@ -418,10 +453,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     func menuWillOpen(_ menu: NSMenu) {
         updateHistoryMenu()
         updateInputDeviceMenu()
+        updatePermissionItems()
         statsTodayItem?.title = String(
             format: localized("menu.statistics.today"), statisticsTodayCount)
         statsWordsItem?.title = String(
             format: localized("menu.statistics.words"), statisticsTotalWords)
+    }
+
+    private func updatePermissionItems() {
+        for (kind, item) in permissionItems {
+            let status =
+                kind.isGranted
+                ? localized("menu.permissions.granted")
+                : localized("menu.permissions.notGranted")
+            item.title = String(
+                format: localized("menu.permissions.item"), localized(kind.titleKey), status)
+        }
     }
 
     private func updateInputDeviceMenu() {

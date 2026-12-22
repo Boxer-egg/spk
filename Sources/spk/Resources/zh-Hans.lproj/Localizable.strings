@@ -66,6 +66,14 @@
 "menu.quit" = "退出";
 "menu.statistics.today" = "今日使用次数：%d";
 "menu.statistics.words" = "总字数：%d";
+"menu.permissions" = "权限";
+"menu.permissions.granted" = "✓ 已获取";
+"menu.permissions.notGranted" = "✗ 未获取";
+"menu.permissions.item" = "%@：%@";
+"menu.permissions.microphone" = "麦克风";
+"menu.permissions.speechRecognition" = "语音识别";
+"menu.permissions.accessibility" = "辅助功能";
+"menu.permissions.inputMonitoring" = "输入监控";
 "menu.inputDevice" = "输入设备";
 "menu.inputDevice.systemDefault" = "系统默认";
 "menu.history.paste" = "粘贴此内容";

@@ -63,6 +63,14 @@
 "menu.quit" = "Beenden";
 "menu.statistics.today" = "Heute: %d";
 "menu.statistics.words" = "Wörter gesamt: %d";
+"menu.permissions" = "Berechtigungen";
+"menu.permissions.granted" = "✓ Erteilt";
+"menu.permissions.notGranted" = "✗ Nicht erteilt";
+"menu.permissions.item" = "%@: %@";
+"menu.permissions.microphone" = "Mikrofon";
+"menu.permissions.speechRecognition" = "Spracherkennung";
+"menu.permissions.accessibility" = "Bedienungshilfen";
+"menu.permissions.inputMonitoring" = "Eingabeüberwachung";
 "menu.inputDevice" = "Eingabegerät";
 "menu.inputDevice.systemDefault" = "Systemstandard";
 "menu.history.paste" = "Einfügen";
