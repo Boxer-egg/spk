@@ -25,11 +25,39 @@ struct SpeechSegmentAccumulator {
     private var partialSegmentCount = 0
     private var partialTimelineStart: TimeInterval = 0
 
+    /// Set from the selected dictation language: CJK languages use `，`/`。`,
+    /// English uses `, `/`.` .
+    var usesFullWidthPunctuation = true
+
+    /// Live transcript. Pause-separated utterances are joined with a comma so
+    /// the result reads like the system Dictation instead of running the
+    /// clauses together with a space.
     var combined: String {
-        (committed + [partial])
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        var result = ""
+        for segment in committed + [partial] {
+            let trimmed = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if result.isEmpty {
+                result = trimmed
+                continue
+            }
+            if !Self.endsWithPunctuation(result) {
+                result += usesFullWidthPunctuation ? "，" : ", "
+            } else if !usesFullWidthPunctuation {
+                result += " "
+            }
+            result += trimmed
+        }
+        return result
+    }
+
+    /// The finished transcript with a sentence-ending mark (。 or .) when the
+    /// recognizer did not supply one.
+    var finalizedText: String {
+        let text = combined.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return text }
+        if Self.endsWithTerminalPunctuation(text) { return text }
+        return text + (usesFullWidthPunctuation ? "。" : ".")
     }
 
     /// Feeds a partial result.
@@ -166,5 +194,31 @@ struct SpeechSegmentAccumulator {
         // No pause and no reset signal: this is an in-place revision such as
         // "234" -> "1234" or "今天天" -> "今天天气".
         return false
+    }
+
+    // MARK: - Punctuation helpers
+
+    private static let punctuationCharacters: Set<Character> = [
+        "。", "，", "！", "？", "；", "：", "、", ".", ",", "!", "?", ";", ":", "…",
+    ]
+
+    private static let terminalCharacters: Set<Character> = [
+        "。", "！", "？", ".", "!", "?", "…",
+    ]
+
+    private static func endsWithPunctuation(_ text: String) -> Bool {
+        guard let last = text.trimmingCharacters(in: .whitespacesAndNewlines).last else {
+            return false
+        }
+        return punctuationCharacters.contains(last)
+    }
+
+    private static func endsWithTerminalPunctuation(_ text: String) -> Bool {
+        var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let last = trimmed.last, "”’」』）)】》\"'".contains(last) {
+            trimmed.removeLast()
+        }
+        guard let last = trimmed.last else { return false }
+        return terminalCharacters.contains(last)
     }
 }

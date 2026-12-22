@@ -44,6 +44,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
 
         stateLock.lock()
         accumulator.reset()
+        accumulator.usesFullWidthPunctuation = language.usesFullWidthPunctuation
         activity.reset()
         _isStoppingIntentionally = false
         speechRecognizer = recognizer
@@ -59,6 +60,10 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
         // Never fall back to Apple's servers when on-device recognition is
         // unavailable for the selected locale.
         request.requiresOnDeviceRecognition = true
+        // Ask the recognizer for commas/periods/question marks itself; without
+        // this the transcript is delivered as a single unpunctuated run of text.
+        request.addsPunctuation = true
+        request.taskHint = .dictation
 
         recognitionRequest = request
         recognitionTask = speechRecognizer?.recognitionTask(with: request) { [weak self] result, error in
@@ -85,7 +90,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
             if result.isFinal {
                 if _isStoppingIntentionally {
                     accumulator.finish(transcription.formattedString)
-                    let finalText = accumulator.combined
+                    let finalText = accumulator.finalizedText
                     stateLock.unlock()
                     Diag.log("apple final chars=\(finalText.count)")
                     notifyFinish(finalText)
@@ -149,7 +154,7 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
 
             if stopping {
                 accumulator.commitPartial()
-                let finalText = accumulator.combined
+                let finalText = accumulator.finalizedText
                 stateLock.unlock()
                 notifyFinish(finalText)
                 cleanup()

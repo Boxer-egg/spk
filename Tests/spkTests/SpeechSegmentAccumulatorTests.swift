@@ -17,14 +17,14 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
 
         let split = acc.updatePartial("五", segmentCount: 1, timelineStart: 0)
         XCTAssertEqual(split, .newUtterance)
-        XCTAssertEqual(acc.combined, "1234 五")
+        XCTAssertEqual(acc.combined, "1234，五")
 
         acc.updatePartial("五六", segmentCount: 2, timelineStart: 0)
         acc.updatePartial("567", segmentCount: 3, timelineStart: 0)
         acc.updatePartial("5678", segmentCount: 4, timelineStart: 0)
         acc.finish("5678")
 
-        XCTAssertEqual(acc.combined, "1234 5678")
+        XCTAssertEqual(acc.combined, "1234，5678")
     }
 
     /// Regression for the intermittent case: the first utterance was short
@@ -43,7 +43,7 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
             pauseBefore: 2.4
         )
         XCTAssertEqual(outcome, .newUtterance)
-        XCTAssertEqual(acc.combined, "第一句话说不合适 不合适了我找点其他的代替方案吧")
+        XCTAssertEqual(acc.combined, "第一句话说不合适，不合适了我找点其他的代替方案吧")
     }
 
     /// Exact failure from 17:49: the next utterance started with "在", which
@@ -58,7 +58,7 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.updatePartial("在5秒之后试试", segmentCount: 7, timelineStart: 0)
         acc.finish("在5秒之后试试")
 
-        XCTAssertEqual(acc.combined, "这回再试试暂停5秒好的5秒到了 在5秒之后试试")
+        XCTAssertEqual(acc.combined, "这回再试试暂停5秒好的5秒到了，在5秒之后试试")
     }
 
     func testShortPauseWithoutDivergenceDoesNotSplit() {
@@ -78,7 +78,7 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.updatePartial("第二句话", segmentCount: 2, timelineStart: 6.0)
         acc.updatePartial("第三句话", segmentCount: 1, timelineStart: 0, pauseBefore: 1.8)
 
-        XCTAssertEqual(acc.combined, "第一句话 第二句话 第三句话")
+        XCTAssertEqual(acc.combined, "第一句话，第二句话，第三句话")
     }
 
     func testContinuousSpeechWithRevisionsIsNotSplit() {
@@ -109,12 +109,12 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         var acc = SpeechSegmentAccumulator()
         acc.updatePartial("1234", segmentCount: 2, timelineStart: 2.0)
         acc.updatePartial("5678", segmentCount: 1, timelineStart: 0, pauseBefore: 2.0)
-        XCTAssertEqual(acc.combined, "1234 5678")
+        XCTAssertEqual(acc.combined, "1234，5678")
 
         // A late placement callback for the already committed "1234" arrives.
         let outcome = acc.updatePartial("1234", segmentCount: 2, timelineStart: 2.0)
         XCTAssertEqual(outcome, .ignoredStale)
-        XCTAssertEqual(acc.combined, "1234 5678")
+        XCTAssertEqual(acc.combined, "1234，5678")
     }
 
     func testStopAfterPauseWithoutFinalCallbackKeepsCommittedText() {
@@ -133,7 +133,7 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.updatePartial("之后试试", segmentCount: 3, timelineStart: 0)
         acc.finish("之后")
 
-        XCTAssertEqual(acc.combined, "无秒无秒 之后试试")
+        XCTAssertEqual(acc.combined, "无秒无秒，之后试试")
     }
 
     func testTimelinePlacementDoesNotShrinkCurrentUtterance() {
@@ -150,6 +150,46 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         acc.finish("一二三四")
 
         XCTAssertEqual(acc.combined, "一二三四")
+    }
+
+    func testFinalizedTextMatchesSystemDictationPunctuation() {
+        var acc = SpeechSegmentAccumulator()  // defaults to full-width (Chinese)
+        acc.updatePartial("本次暂停了5秒", segmentCount: 2, timelineStart: 0)
+        let outcome = acc.updatePartial(
+            "本次又暂停了5秒", segmentCount: 2, timelineStart: 0, pauseBefore: 3.0)
+        XCTAssertEqual(outcome, .newUtterance)
+        XCTAssertEqual(acc.combined, "本次暂停了5秒，本次又暂停了5秒")
+
+        acc.finish("本次又暂停了5秒")
+        XCTAssertEqual(acc.finalizedText, "本次暂停了5秒，本次又暂停了5秒。")
+    }
+
+    func testFinalizedTextDoesNotDoubleExistingPunctuation() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("今天天气真不错。我们出发吧！", segmentCount: 4, timelineStart: 0)
+        XCTAssertEqual(acc.finalizedText, "今天天气真不错。我们出发吧！")
+
+        var question = SpeechSegmentAccumulator()
+        question.updatePartial("你好吗？", segmentCount: 2, timelineStart: 0)
+        XCTAssertEqual(question.finalizedText, "你好吗？")
+    }
+
+    func testPunctuatedSegmentsAreNotJoinedWithAnExtraComma() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("第一句。", segmentCount: 2, timelineStart: 2.0)
+        acc.updatePartial("第二句。", segmentCount: 2, timelineStart: 0, pauseBefore: 2.0)
+        XCTAssertEqual(acc.combined, "第一句。第二句。")
+        XCTAssertEqual(acc.finalizedText, "第一句。第二句。")
+    }
+
+    func testEnglishUsesHalfWidthPunctuationAndSpaces() {
+        var acc = SpeechSegmentAccumulator()
+        acc.usesFullWidthPunctuation = false
+        acc.updatePartial("hello", segmentCount: 1, timelineStart: 2.0)
+        acc.updatePartial("world", segmentCount: 1, timelineStart: 0, pauseBefore: 2.0)
+        XCTAssertEqual(acc.combined, "hello, world")
+        acc.finish("world")
+        XCTAssertEqual(acc.finalizedText, "hello, world.")
     }
 
     func testResetClearsCommittedAndPartialText() {

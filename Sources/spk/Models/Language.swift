@@ -19,6 +19,14 @@ enum Language: String, CaseIterable, Identifiable {
         }
     }
 
+    /// CJK languages use full-width punctuation (，。！？) in dictation output.
+    var usesFullWidthPunctuation: Bool {
+        switch self {
+        case .zhCN, .zhTW, .jaJP, .koKR: return true
+        case .enUS: return false
+        }
+    }
+
     /// ISO 639-1 language code for WhisperKit.
     var whisperLanguageCode: String? {
         switch self {
