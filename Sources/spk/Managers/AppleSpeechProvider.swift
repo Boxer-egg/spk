@@ -57,6 +57,10 @@ class AppleSpeechProvider: NSObject, SpeechRecognitionProvider, SFSpeechRecogniz
     private func beginRequestLocked() {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
+        let contextTerms = Array(DictionaryStore.shared.activeTerms.prefix(100))
+        if !contextTerms.isEmpty {
+            request.contextualStrings = contextTerms
+        }
         // Never fall back to Apple's servers when on-device recognition is
         // unavailable for the selected locale.
         request.requiresOnDeviceRecognition = true

@@ -19,6 +19,7 @@ package:
 	cp Sources/spk/Info.plist $(CONTENTS)/
 	cp -R Sources/spk/Resources/* $(RESOURCES)/
 	cp -R $(BUILD_DIR)/$(APP_NAME)_$(APP_NAME).bundle $(RESOURCES)/
+	xcrun actool --compile $(RESOURCES) --platform macosx --minimum-deployment-target 14.0 --target-device mac Assets/Assets.xcassets >/dev/null
 
 SIGN_IDENTITY ?= Spk Local Code Signing
 

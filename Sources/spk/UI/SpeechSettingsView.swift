@@ -4,110 +4,82 @@ struct SpeechSettingsView: View {
     @ObservedObject var settings = SettingsManager.shared
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(localized("speech.title"))
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(localized("speech.engine.title"))
-                            .font(.system(size: 13, weight: .medium))
-
-                        Picker("", selection: $settings.selectedSpeechProvider) {
-                            Text("Apple Speech").tag("apple")
-                            Text("豆包 (ByteDance)").tag("doubao")
-                            Text("通义 (Alibaba)").tag("tongyi")
-                            Text("Whisper (OpenAI)").tag("whisper")
-                            Text("WhisperKit (本地)").tag("whisperkit")
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    .padding(14)
+        SettingsPane {
+            Section {
+                PickerSettingRow(
+                    title: localized("speech.engine.title"),
+                    systemImage: "waveform.badge.mic",
+                    selection: $settings.selectedSpeechProvider
+                ) {
+                    Text("Apple Speech").tag("apple")
+                    Text("豆包 (ByteDance)").tag("doubao")
+                    Text("通义 (Alibaba)").tag("tongyi")
+                    Text("Whisper (OpenAI)").tag("whisper")
+                    Text("WhisperKit (本地)").tag("whisperkit")
                 }
+            } header: {
+                Text(localized("speech.engine.title"))
+            }
 
-                if settings.selectedSpeechProvider == "doubao" {
-                    card {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("豆包语音识别配置")
-                                .font(.system(size: 13, weight: .medium))
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("App ID")
-                                    .font(.system(size: 12))
-                                TextField("", text: $settings.doubaoAppId)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Access Token")
-                                    .font(.system(size: 12))
-                                SecureField("", text: $settings.doubaoAccessToken)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-                        }
-                        .padding(14)
-                    }
+            if settings.selectedSpeechProvider == "doubao" {
+                Section {
+                    TextFieldSettingRow(title: "App ID", systemImage: "number", text: $settings.doubaoAppId)
+                    TextFieldSettingRow(
+                        title: "Access Token", systemImage: "key",
+                        isSecure: true, text: $settings.doubaoAccessToken)
+                } header: {
+                    Text("豆包语音识别")
                 }
+            }
 
-                if settings.selectedSpeechProvider == "tongyi" {
-                    card {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("通义语音识别配置")
-                                .font(.system(size: 13, weight: .medium))
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("API Key")
-                                    .font(.system(size: 12))
-                                SecureField("", text: $settings.tongyiApiKey)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-                        }
-                        .padding(14)
-                    }
+            if settings.selectedSpeechProvider == "tongyi" {
+                Section {
+                    TextFieldSettingRow(
+                        title: "API Key", systemImage: "key",
+                        isSecure: true, text: $settings.tongyiApiKey)
+                } header: {
+                    Text("通义语音识别")
                 }
+            }
 
-                if settings.selectedSpeechProvider == "whisper" {
-                    card {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("Whisper 语音识别配置")
-                                .font(.system(size: 13, weight: .medium))
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("API Key")
-                                    .font(.system(size: 12))
-                                SecureField("", text: $settings.whisperApiKey)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-                        }
-                        .padding(14)
-                    }
+            if settings.selectedSpeechProvider == "whisper" {
+                Section {
+                    TextFieldSettingRow(
+                        title: "API Key", systemImage: "key",
+                        isSecure: true, text: $settings.whisperApiKey)
+                } header: {
+                    Text("Whisper")
                 }
+            }
 
-                if settings.selectedSpeechProvider == "whisperkit" {
-                    WhisperKitSettingsView()
+            if settings.selectedSpeechProvider == "whisperkit" {
+                WhisperKitSettingsView()
+            }
+
+            Section {
+                Toggle(isOn: $settings.isFillerRemovalEnabled) {
+                    SettingLabel(
+                        title: localized("general.cleanup.title"),
+                        systemImage: "text.badge.minus",
+                        subtitle: localized("general.cleanup.subtitle"))
                 }
 
                 HStack {
+                    SettingLabel(
+                        title: localized("general.vocabulary.title"),
+                        systemImage: "character.book.closed",
+                        subtitle: localized("general.vocabulary.subtitle")
+                    )
                     Spacer()
-                    Text(localized("common.changesSaved"))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Spacer()
+                    Button(localized("dict.manageShort")) {
+                        DictionaryManagerWindowController.shared.show()
+                    }
                 }
-                .padding(.top, 8)
-
-                Spacer(minLength: 20)
+            } header: {
+                Text(localized("settings.section.textCleanup"))
+            } footer: {
+                FormFooter(text: localized("dict.speechFooter"))
             }
-            .padding(20)
         }
-    }
-
-    @ViewBuilder
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .background(Color(nsColor: .controlBackgroundColor))
-            .cornerRadius(12)
     }
 }

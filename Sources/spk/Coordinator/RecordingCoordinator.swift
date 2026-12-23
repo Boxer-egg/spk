@@ -67,9 +67,11 @@ final class RecordingCoordinator {
     private let refinement: (String, @escaping (Result<String, Error>) -> Void) -> Void
     private let cleanupEnabled: () -> Bool
     private let vocabulary: () -> [String]
+    private let rules: () -> [ReplacementRule]
     private let keepInClipboard: () -> Bool
     private let antiMisclickDelay: () -> TimeInterval
     private let onTranscriptCommitted: (String) -> Void
+    private let onTextPasted: (String) -> Void
 
     private var hudShown = false
     private var showWorkItem: DispatchWorkItem?
@@ -88,7 +90,9 @@ final class RecordingCoordinator {
         vocabulary: @escaping () -> [String],
         keepInClipboard: @escaping () -> Bool,
         antiMisclickDelay: @escaping () -> TimeInterval,
-        onTranscriptCommitted: @escaping (String) -> Void = { _ in }
+        onTranscriptCommitted: @escaping (String) -> Void = { _ in },
+        rules: @escaping () -> [ReplacementRule] = { [] },
+        onTextPasted: @escaping (String) -> Void = { _ in }
     ) {
         self.speech = speech
         self.hud = hud
@@ -98,9 +102,11 @@ final class RecordingCoordinator {
         self.refinement = refinement
         self.cleanupEnabled = cleanupEnabled
         self.vocabulary = vocabulary
+        self.rules = rules
         self.keepInClipboard = keepInClipboard
         self.antiMisclickDelay = antiMisclickDelay
         self.onTranscriptCommitted = onTranscriptCommitted
+        self.onTextPasted = onTextPasted
     }
 
     // MARK: - Shortcut events
@@ -176,7 +182,7 @@ final class RecordingCoordinator {
 
         Diag.log("coordinator final raw=\(raw.count) chars")
         let cleaned = TranscriptCleanup.apply(
-            raw, cleanupEnabled: cleanupEnabled(), vocabulary: vocabulary())
+            raw, cleanupEnabled: cleanupEnabled(), vocabulary: vocabulary(), rules: rules())
 
         guard !cleaned.isEmpty else {
             endWithoutInserting()
@@ -315,6 +321,7 @@ final class RecordingCoordinator {
 
             switch outcome {
             case .pasted:
+                self.onTextPasted(text)
                 self.hud.setPhase(refinementFailed ? .error : .success)
                 self.hud.setText(
                     refinementFailed ? localized("hud.refineFailed") : text)

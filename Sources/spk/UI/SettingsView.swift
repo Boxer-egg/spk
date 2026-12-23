@@ -1,87 +1,42 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case general, speech, api
+    case general, shortcuts, speech, api, dictionary
 
     var title: String {
         switch self {
         case .general: return localized("settings.tab.general")
+        case .shortcuts: return localized("settings.tab.shortcuts")
         case .speech: return localized("settings.tab.speech")
         case .api: return localized("settings.tab.api")
+        case .dictionary: return localized("settings.tab.dictionary")
         }
     }
 
     var icon: String {
         switch self {
-        case .general: return "gearshape.fill"
+        case .general: return "gearshape"
+        case .shortcuts: return "keyboard"
         case .speech: return "waveform"
         case .api: return "network"
+        case .dictionary: return "character.book.closed"
         }
     }
-}
 
-struct SettingsView: View {
-    @State private var selectedTab: SettingsTab = .general
-
-    var body: some View {
-        HStack(spacing: 0) {
-            // Sidebar
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Spk")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(.primary)
-                Text(localized("settings.title"))
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-                    .padding(.bottom, 12)
-
-                ForEach(SettingsTab.allCases, id: \.self) { tab in
-                    Button(action: { selectedTab = tab }) {
-                        HStack(spacing: 8) {
-                            Image(systemName: tab.icon)
-                                .frame(width: 18)
-                            Text(tab.title)
-                                .font(.system(size: 13, weight: selectedTab == tab ? .semibold : .regular))
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundColor(selectedTab == tab ? .primary : .secondary)
-                    .background(
-                        selectedTab == tab
-                            ? Color(nsColor: .selectedContentBackgroundColor)
-                            : Color.clear
-                    )
-                    .cornerRadius(6)
-                }
-
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 28)
-            .padding(.bottom, 12)
-            .frame(width: 160)
-            .background(Color(nsColor: .windowBackgroundColor))
-
-            Divider()
-
-            // Content
-            Group {
-                switch selectedTab {
-                case .general:
-                    GeneralSettingsView()
-                case .speech:
-                    SpeechSettingsView()
-                case .api:
-                    APISettingsView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
+    var width: CGFloat {
+        switch self {
+        case .dictionary: return 560
+        default: return 480
         }
-        .frame(width: 640, height: 840)
+    }
+
+    var view: AnyView {
+        switch self {
+        case .general: return AnyView(GeneralSettingsView())
+        case .shortcuts: return AnyView(ShortcutsSettingsView())
+        case .speech: return AnyView(SpeechSettingsView())
+        case .api: return AnyView(APISettingsView())
+        case .dictionary: return AnyView(DictionarySettingsView())
+        }
     }
 }

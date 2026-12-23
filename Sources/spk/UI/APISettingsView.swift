@@ -3,122 +3,168 @@ import SwiftUI
 struct APISettingsView: View {
     @ObservedObject var settings = SettingsManager.shared
 
+    @State private var fetchedModels: [String] = []
+    @State private var isFetchingModels = false
+    @State private var modelError: String?
+
     @State private var testStatus: String = ""
     @State private var isTesting: Bool = false
     @State private var testDuration: TimeInterval = 0
 
+    @State private var debounceTask: Task<Void, Never>?
+    @State private var fetchGeneration = 0
+
+    private var modelOptions: [String] {
+        if !settings.model.isEmpty, !fetchedModels.contains(settings.model) {
+            return [settings.model] + fetchedModels
+        }
+        return fetchedModels
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(localized("api.title"))
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                card {
-                    VStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(localized("api.baseURL"))
-                                .font(.system(size: 13, weight: .medium))
-                            TextField("", text: $settings.apiBaseURL)
-                                .textFieldStyle(.roundedBorder)
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(localized("api.key"))
-                                .font(.system(size: 13, weight: .medium))
-                            SecureField("", text: $settings.apiKey)
-                                .textFieldStyle(.roundedBorder)
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(localized("api.model"))
-                                .font(.system(size: 13, weight: .medium))
-                            TextField("", text: $settings.model)
-                                .textFieldStyle(.roundedBorder)
-                        }
-                    }
-                    .padding(14)
+        SettingsPane {
+            Section {
+                Toggle(isOn: $settings.isLLMEnabled) {
+                    SettingLabel(
+                        title: localized("general.llm.title"),
+                        systemImage: "sparkles",
+                        subtitle: localized("general.llm.subtitle"))
                 }
+            }
 
-                // Test Connection
-                HStack(spacing: 12) {
+            Section {
+                TextFieldSettingRow(
+                    title: localized("api.baseURL"),
+                    systemImage: "link",
+                    placeholder: "https://api.openai.com/v1",
+                    text: $settings.apiBaseURL
+                )
+
+                TextFieldSettingRow(
+                    title: localized("api.key"),
+                    systemImage: "key",
+                    placeholder: "sk-…",
+                    isSecure: true,
+                    text: $settings.apiKey
+                )
+
+                modelRow
+
+                HStack(spacing: 10) {
+                    if isFetchingModels {
+                        ProgressView()
+                            .scaleEffect(0.6)
+                            .frame(width: 18, height: 18)
+                    }
+                    Spacer(minLength: 8)
+                    Button(action: { fetchModels() }) {
+                        Text(fetchedModels.isEmpty ? localized("api.models.fetch") : localized("api.models.refresh"))
+                    }
+                    .disabled(!canFetch || isFetchingModels)
+
                     Button(action: testConnection) {
                         Label(localized("api.test"), systemImage: "bolt.horizontal.fill")
                     }
-                    .disabled(isTesting || settings.apiKey.isEmpty)
-
-                    if isTesting {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                            .frame(width: 20, height: 20)
-                        Text(localized("api.testing"))
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isTesting || settings.apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-
-                statusCard
-
-                HStack {
-                    Spacer()
-                    Text(localized("common.changesSaved"))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                }
-                .padding(.top, 8)
-
-                Spacer(minLength: 20)
+            } header: {
+                Text(localized("api.title"))
+            } footer: {
+                FormFooter(text: footerText)
             }
-            .padding(20)
         }
+        .onAppear {
+            if fetchedModels.isEmpty && canFetch {
+                fetchModels()
+            }
+        }
+        .onChange(of: settings.apiKey) { scheduleAutoFetch() }
+        .onChange(of: settings.apiBaseURL) { scheduleAutoFetch() }
     }
 
     @ViewBuilder
-    private var statusCard: some View {
-        let config = statusConfiguration()
-
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: config.icon)
-                .foregroundColor(config.borderColor)
-            Text(config.message)
-                .font(.system(size: 12))
-                .foregroundColor(.primary)
-            Spacer()
-        }
-        .padding(12)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(config.borderColor, lineWidth: 1)
-        )
-        .cornerRadius(10)
-    }
-
-    private func statusConfiguration() -> (borderColor: Color, icon: String, message: String) {
-        if testStatus.isEmpty {
-            return (Color.secondary.opacity(0.3), "info.circle", localized("api.status.info"))
-        } else if testStatus.contains(localized("api.status.success")) {
-            let format = localized("api.status.time")
-            let timeStr = String(format: "%.2f", testDuration)
-            return (.green, "checkmark.circle.fill", String(format: format, testStatus, timeStr))
+    private var modelRow: some View {
+        if !fetchedModels.isEmpty {
+            PickerSettingRow(
+                title: localized("api.model"),
+                systemImage: "cpu",
+                selection: $settings.model
+            ) {
+                ForEach(modelOptions, id: \.self) { model in
+                    Text(model).tag(model)
+                }
+            }
         } else {
-            let format = localized("api.status.time")
-            let timeStr = String(format: "%.2f", testDuration)
-            return (.red, "xmark.circle.fill", String(format: format, testStatus, timeStr))
+            SettingRow(
+                title: localized("api.model"),
+                systemImage: "cpu",
+                subtitle: modelError == nil ? localized("api.models.hint") : nil
+            ) {
+                Text(isFetchingModels ? localized("api.models.loading") : (modelError != nil ? "—" : settings.model))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 
-    @ViewBuilder
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .background(Color(nsColor: .controlBackgroundColor))
-            .cornerRadius(12)
+    private var canFetch: Bool {
+        !settings.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var footerText: String {
+        if let modelError, !modelError.isEmpty {
+            return String(format: localized("api.models.error"), modelError)
+        }
+        if !testStatus.isEmpty {
+            if testStatus.contains(localized("api.status.success")) {
+                let time = String(format: "%.2f", testDuration)
+                return String(format: localized("api.status.time"), testStatus, time)
+            }
+            return testStatus
+        }
+        return localized("api.footer")
+    }
+
+    private func scheduleAutoFetch() {
+        debounceTask?.cancel()
+        guard canFetch else { return }
+        debounceTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            fetchModels()
+        }
+    }
+
+    private func fetchModels() {
+        guard canFetch, !isFetchingModels else { return }
+        isFetchingModels = true
+        modelError = nil
+        testStatus = ""
+        fetchGeneration += 1
+        let generation = fetchGeneration
+        LLMManager.shared.fetchModels(apiBaseURL: settings.apiBaseURL, apiKey: settings.apiKey) { result in
+            guard generation == fetchGeneration else { return }
+            isFetchingModels = false
+            switch result {
+            case .success(let models):
+                fetchedModels = models
+                if models.isEmpty {
+                    modelError = localized("api.models.emptyList")
+                } else if !models.contains(settings.model), let first = models.first {
+                    settings.model = first
+                }
+            case .failure(let error):
+                modelError = error.localizedDescription
+            }
+        }
     }
 
     private func testConnection() {
         isTesting = true
         testStatus = ""
+        modelError = nil
         let start = Date()
         LLMManager.shared.testConnection { result in
             DispatchQueue.main.async {

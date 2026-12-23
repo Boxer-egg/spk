@@ -21,12 +21,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     let speechManager = SpeechManager()
     lazy var coordinator = makeCoordinator()
 
-    var settingsWindow: NSWindow?
+    private var settingsWindowController: SettingsWindowController?
     var historyMenuItem: NSMenuItem?
     var statsTodayItem: NSMenuItem?
     var statsWordsItem: NSMenuItem?
     var inputDeviceMenuItem: NSMenuItem?
-    private var permissionBlockItem: NSMenuItem?
+    private var triggerHintItem: NSMenuItem?
+    private var langMenuItem: NSMenuItem?
+    private var llmMenuItem: NSMenuItem?
+    private var permissionMenuItem: NSMenuItem?
+    private var permissionItems: [String: NSMenuItem] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     private enum PermissionKind: String, CaseIterable {
@@ -48,6 +52,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 return AXIsProcessTrusted()
             case .inputMonitoring:
                 return CGPreflightListenEventAccess()
+            }
+        }
+
+        var settingsURL: String {
+            switch self {
+            case .microphone:
+                return "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+            case .speechRecognition:
+                return "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition"
+            case .accessibility:
+                return "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            case .inputMonitoring:
+                return "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
             }
         }
     }
@@ -121,11 +138,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         // Initial language
         speechManager.setLanguage(SettingsManager.shared.selectedLanguage)
         speechManager.prewarm()
+        DictionaryStore.shared.migrateLegacyVocabularyIfNeeded(SettingsManager.shared.vocabulary)
 
         // Subscribe to settings changes so menu bar stays in sync with the settings window
         SettingsManager.shared.$isLLMEnabled
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                self?.updateMenuStates()
+            }
+            .store(in: &cancellables)
+
+        SettingsManager.shared.$selectedLanguage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] lang in
+                self?.speechManager.setLanguage(lang)
                 self?.updateMenuStates()
             }
             .store(in: &cancellables)
@@ -237,11 +263,46 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
 
         let menu = NSMenu()
 
+        // Hotkey discoverability anchor (Blurt's top row: how to trigger dictation).
+        let hintItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        hintItem.isEnabled = false
+        hintItem.image = menuIcon("keyboard")
+        triggerHintItem = hintItem
+        menu.addItem(hintItem)
+
+        menu.addItem(NSMenuItem.separator())
+
+        // Settings + quick toggle
+        let settingsItem = NSMenuItem(
+            title: localized("menu.settings"), action: #selector(openSettings),
+            keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.image = menuIcon("gearshape")
+        menu.addItem(settingsItem)
+
+        let dictionaryItem = NSMenuItem(
+            title: localized("menu.dictionaryManager"), action: #selector(openDictionaryManager),
+            keyEquivalent: "")
+        dictionaryItem.target = self
+        dictionaryItem.image = menuIcon("character.book.closed")
+        menu.addItem(dictionaryItem)
+
+        let llmToggle = NSMenuItem(
+            title: localized("menu.llm"), action: #selector(toggleLLM), keyEquivalent: "l")
+        llmToggle.target = self
+        llmToggle.state = SettingsManager.shared.isLLMEnabled ? .on : .off
+        llmToggle.image = menuIcon("sparkles")
+        llmMenuItem = llmToggle
+        menu.addItem(llmToggle)
+
+        menu.addItem(NSMenuItem.separator())
+
         // Languages
         let langMenu = NSMenu()
         for lang in Language.allCases {
             let item = NSMenuItem(
                 title: lang.displayName, action: #selector(changeLanguage(_:)), keyEquivalent: "")
+            item.target = self
             item.representedObject = lang
             item.state = (lang == SettingsManager.shared.selectedLanguage) ? .on : .off
             langMenu.addItem(item)
@@ -249,56 +310,63 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         let langMenuItem = NSMenuItem(
             title: localized("menu.language"), action: nil, keyEquivalent: "")
         langMenuItem.submenu = langMenu
+        langMenuItem.image = menuIcon("globe")
         menu.addItem(langMenuItem)
-
-        // History
-        let historyMenu = NSMenu()
-        let historyMenuItem = NSMenuItem(
-            title: String(format: localized("menu.history"), 0), action: nil, keyEquivalent: "")
-        historyMenuItem.submenu = historyMenu
-        menu.addItem(historyMenuItem)
-        self.historyMenuItem = historyMenuItem
-
-        menu.addItem(NSMenuItem.separator())
-
-        // LLM Toggle
-        let llmToggle = NSMenuItem(
-            title: localized("menu.llm"), action: #selector(toggleLLM), keyEquivalent: "l")
-        llmToggle.state = SettingsManager.shared.isLLMEnabled ? .on : .off
-        menu.addItem(llmToggle)
-
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(
-            NSMenuItem(
-                title: localized("menu.settings"), action: #selector(openSettings),
-                keyEquivalent: ","))
-
-        // Permissions
-        let permissionsItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        permissionsItem.isEnabled = false
-        permissionBlockItem = permissionsItem
-        menu.addItem(permissionsItem)
-
-        // Statistics Items
-        let todayItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        todayItem.isEnabled = false
-        menu.addItem(todayItem)
-        self.statsTodayItem = todayItem
-
-        let wordsItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        wordsItem.isEnabled = false
-        menu.addItem(wordsItem)
-        self.statsWordsItem = wordsItem
-
-        menu.addItem(NSMenuItem.separator())
+        self.langMenuItem = langMenuItem
 
         // Input Device
         let deviceMenu = NSMenu()
         let deviceMenuItem = NSMenuItem(
             title: localized("menu.inputDevice"), action: nil, keyEquivalent: "")
         deviceMenuItem.submenu = deviceMenu
+        deviceMenuItem.image = menuIcon("mic")
         menu.addItem(deviceMenuItem)
         self.inputDeviceMenuItem = deviceMenuItem
+
+        // History
+        let historyMenu = NSMenu()
+        let historyMenuItem = NSMenuItem(
+            title: String(format: localized("menu.history"), 0), action: nil, keyEquivalent: "")
+        historyMenuItem.submenu = historyMenu
+        historyMenuItem.image = menuIcon("clock")
+        menu.addItem(historyMenuItem)
+        self.historyMenuItem = historyMenuItem
+
+        menu.addItem(NSMenuItem.separator())
+
+        // Permissions & Statistics (grouped into a clean submenu, Blurt-style).
+        let permissionMenu = NSMenu()
+        for kind in PermissionKind.allCases {
+            let item = NSMenuItem(
+                title: localized(kind.titleKey),
+                action: #selector(openPermissionSettings(_:)),
+                keyEquivalent: "")
+            item.target = self
+            item.toolTip = String(
+                format: localized("menu.permissions.purpose"), localized(kind.purposeKey))
+            item.representedObject = kind.settingsURL
+            permissionMenu.addItem(item)
+            permissionItems[kind.rawValue] = item
+        }
+        permissionMenu.addItem(NSMenuItem.separator())
+
+        let todayItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        todayItem.isEnabled = false
+        todayItem.image = menuIcon("chart.bar")
+        permissionMenu.addItem(todayItem)
+        self.statsTodayItem = todayItem
+
+        let wordsItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        wordsItem.isEnabled = false
+        wordsItem.image = menuIcon("text.word.spacing")
+        permissionMenu.addItem(wordsItem)
+        self.statsWordsItem = wordsItem
+
+        let permissionsItem = NSMenuItem(
+            title: localized("menu.permissions"), action: nil, keyEquivalent: "")
+        permissionsItem.submenu = permissionMenu
+        menu.addItem(permissionsItem)
+        permissionMenuItem = permissionsItem
 
         menu.addItem(NSMenuItem.separator())
         menu.addItem(
@@ -307,6 +375,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 keyEquivalent: "q"))
         menu.delegate = self
         statusItem?.menu = menu
+        updateTriggerHint()
+        updatePermissionMenu()
+    }
+
+    private func menuIcon(_ name: String, tint: NSColor? = nil) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) else {
+            return nil
+        }
+        guard let tint else { return base }
+        let configured =
+            base.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [tint])) ?? base
+        configured.isTemplate = false
+        return configured
+    }
+
+    private func updateTriggerHint() {
+        let settings = SettingsManager.shared
+        let formatKey = settings.isHoldToSpeak ? "menu.hint.hold" : "menu.hint.toggle"
+        triggerHintItem?.title = String(format: localized(formatKey), settings.triggerKey)
     }
 
     @objc func changeLanguage(_ sender: NSMenuItem) {
@@ -323,37 +410,26 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     }
 
     private func updateMenuStates() {
-        if let menu = statusItem?.menu {
-            // Update Language checkmarks
-            if let langMenuItem = menu.items.first(where: { $0.title == localized("menu.language") }
-            ),
-                let langMenu = langMenuItem.submenu
-            {
-                for item in langMenu.items {
-                    item.state =
-                        (item.representedObject as? Language
-                            == SettingsManager.shared.selectedLanguage) ? .on : .off
-                }
-            }
-            // Update LLM Toggle checkmark
-            if let llmItem = menu.items.first(where: { $0.title == localized("menu.llm") }) {
-                llmItem.state = SettingsManager.shared.isLLMEnabled ? .on : .off
+        if let langMenu = langMenuItem?.submenu {
+            for item in langMenu.items {
+                item.state =
+                    (item.representedObject as? Language
+                        == SettingsManager.shared.selectedLanguage) ? .on : .off
             }
         }
+        llmMenuItem?.state = SettingsManager.shared.isLLMEnabled ? .on : .off
+        updateTriggerHint()
     }
 
     @objc func openSettings() {
-        if settingsWindow == nil {
-            let view = SettingsView()
-            let controller = NSHostingController(rootView: view)
-            settingsWindow = NSWindow(contentViewController: controller)
-            settingsWindow?.title = "Spk Settings"
-            settingsWindow?.styleMask = [.titled, .closable, .miniaturizable]
-            settingsWindow?.level = .floating
-            settingsWindow?.minSize = NSSize(width: 640, height: 840)
+        if settingsWindowController == nil {
+            settingsWindowController = SettingsWindowController()
         }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        settingsWindowController?.showSettings()
+    }
+
+    @objc func openDictionaryManager() {
+        DictionaryManagerWindowController.shared.show()
     }
 
     // MARK: - KeyboardManagerDelegate
@@ -417,7 +493,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 }
             },
             cleanupEnabled: { SettingsManager.shared.isFillerRemovalEnabled },
-            vocabulary: { SettingsManager.shared.vocabulary },
+            vocabulary: { DictionaryStore.shared.activeTerms },
             keepInClipboard: { SettingsManager.shared.isCopyToClipboardEnabled },
             antiMisclickDelay: {
                 let settings = SettingsManager.shared
@@ -425,6 +501,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             },
             onTranscriptCommitted: { [weak self] text in
                 self?.recordStatistics(for: text)
+            },
+            rules: { DictionaryStore.shared.activeRules },
+            onTextPasted: { text in
+                CorrectionLearner.shared.noteTextPasted(text)
             }
         )
     }
@@ -446,29 +526,37 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
 
     // MARK: - NSMenuDelegate
     func menuWillOpen(_ menu: NSMenu) {
+        updateMenuStates()
         updateHistoryMenu()
         updateInputDeviceMenu()
-        updatePermissionBlock()
+        updatePermissionMenu()
         statsTodayItem?.title = String(
             format: localized("menu.statistics.today"), statisticsTodayCount)
         statsWordsItem?.title = String(
             format: localized("menu.statistics.words"), statisticsTotalWords)
     }
 
-    private func updatePermissionBlock() {
-        let rows = PermissionKind.allCases.map { kind in
-            PermissionMenuView.Row(
-                title: localized(kind.titleKey),
-                isGranted: kind.isGranted,
-                purpose: String(
-                    format: localized("menu.permissions.purpose"),
-                    localized(kind.purposeKey)))
+    private func updatePermissionMenu() {
+        var allGranted = true
+        for kind in PermissionKind.allCases {
+            guard let item = permissionItems[kind.rawValue] else { continue }
+            let granted = kind.isGranted
+            allGranted = allGranted && granted
+            item.state = granted ? .on : .off
+            item.image = menuIcon(
+                granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+                tint: granted ? .systemGreen : .systemOrange)
         }
-        permissionBlockItem?.view = PermissionMenuView(
-            header: localized("menu.permissions"),
-            rows: rows,
-            grantedText: localized("menu.permissions.granted"),
-            notGrantedText: localized("menu.permissions.notGranted"))
+        permissionMenuItem?.image = menuIcon(
+            allGranted ? "lock.shield" : "exclamationmark.shield",
+            tint: allGranted ? nil : .systemOrange)
+    }
+
+    @objc func openPermissionSettings(_ sender: NSMenuItem) {
+        guard let urlString = sender.representedObject as? String,
+            let url = URL(string: urlString)
+        else { return }
+        NSWorkspace.shared.open(url)
     }
 
     private func updateInputDeviceMenu() {
@@ -479,6 +567,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         let systemDefaultItem = NSMenuItem(
             title: localized("menu.inputDevice.systemDefault"),
             action: #selector(changeInputDevice(_:)), keyEquivalent: "")
+        systemDefaultItem.target = self
         systemDefaultItem.representedObject = nil
         systemDefaultItem.state = SettingsManager.shared.selectedInputDeviceUID.isEmpty ? .on : .off
         deviceMenu.addItem(systemDefaultItem)
@@ -488,6 +577,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             for device in devices {
                 let item = NSMenuItem(
                     title: device.name, action: #selector(changeInputDevice(_:)), keyEquivalent: "")
+                item.target = self
                 item.representedObject = device.uid
                 item.state =
                     (device.uid == SettingsManager.shared.selectedInputDeviceUID) ? .on : .off
@@ -515,6 +605,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             let item = NSMenuItem(
                 title: localized("menu.history.empty"), action: nil, keyEquivalent: "")
             item.isEnabled = false
+            item.image = menuIcon("tray")
             historyMenu.addItem(item)
         } else {
             let maxChars = 50
@@ -543,19 +634,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 let pasteItem = NSMenuItem(
                     title: localized("menu.history.paste"), action: #selector(pasteHistoryItem(_:)),
                     keyEquivalent: "")
+                pasteItem.target = self
                 pasteItem.representedObject = entry
+                pasteItem.image = menuIcon("doc.on.clipboard")
                 submenu.addItem(pasteItem)
 
                 let viewOriginalItem = NSMenuItem(
                     title: localized("menu.history.viewOriginal"),
                     action: #selector(viewOriginalHistoryItem(_:)), keyEquivalent: "")
+                viewOriginalItem.target = self
                 viewOriginalItem.representedObject = entry
+                viewOriginalItem.image = menuIcon("eye")
                 submenu.addItem(viewOriginalItem)
 
                 let openAudioItem = NSMenuItem(
                     title: localized("menu.history.openAudio"),
                     action: #selector(openHistoryAudio(_:)), keyEquivalent: "")
+                openAudioItem.target = self
                 openAudioItem.representedObject = entry
+                openAudioItem.image = menuIcon("waveform")
                 if entry.audioFilename == nil {
                     openAudioItem.isEnabled = false
                 }
@@ -576,6 +673,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             let clearItem = NSMenuItem(
                 title: localized("menu.history.clear"), action: #selector(clearHistory(_:)),
                 keyEquivalent: "")
+            clearItem.target = self
+            clearItem.image = menuIcon("trash")
             historyMenu.addItem(clearItem)
         }
     }
