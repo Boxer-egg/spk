@@ -103,7 +103,7 @@ struct APISettingsView: View {
             ) {
                 Text(isFetchingModels ? localized("api.models.loading") : (modelError != nil ? "—" : settings.model))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(nsColor: SpkTextColors.secondaryLabel))
                     .lineLimit(1)
             }
         }

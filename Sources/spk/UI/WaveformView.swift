@@ -15,7 +15,7 @@ struct WaveformView: View {
             HStack(spacing: 1.8) {
                 ForEach(0..<barCount, id: \.self) { index in
                     Capsule(style: .continuous)
-                        .fill(Color.accentColor)
+                        .fill(Color(nsColor: SpkHUDPalette.accent))
                         .frame(width: 3, height: 3 + bars[index] * 37)
                 }
             }

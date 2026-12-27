@@ -41,7 +41,7 @@ struct SettingLabel: View {
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: SpkTextColors.secondaryLabel))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -144,7 +144,7 @@ struct FormFooter: View {
     var body: some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color(nsColor: SpkTextColors.secondaryLabel))
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

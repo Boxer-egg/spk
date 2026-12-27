@@ -166,18 +166,18 @@ final class VocabularyToastController {
                         Text(localized("toast.undone"))
                             .font(Font.body.weight(.medium))
                     }
-                    .foregroundStyle(Color.white.opacity(0.8))
+                    .foregroundStyle(Color(nsColor: SpkHUDPalette.textSecondary))
                     .fixedSize()
                 } else {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark")
                             .font(SpkType.toastCaption.weight(.semibold))
-                            .foregroundStyle(Color(red: 0x67 / 255, green: 0xAD / 255, blue: 0x82 / 255))
+                            .foregroundStyle(Color(nsColor: SpkHUDPalette.accent))
                             .fixedSize()
 
                         Text(model.title)
                             .font(SpkType.toastTitle)
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color(nsColor: SpkHUDPalette.textPrimary))
                             .lineLimit(1)
                             .frame(maxWidth: 340, alignment: .leading)
 
@@ -188,12 +188,15 @@ final class VocabularyToastController {
                                 Text(localized("toast.undo"))
                                     .font(SpkType.toastAction.weight(.medium))
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color(nsColor: SpkHUDPalette.textPrimary))
                             .fixedSize()
                             .padding(.horizontal, 12)
                             .padding(.vertical, 5)
+                            .frame(minHeight: Contrast.minTargetSize)
                             .background(
-                                Color.white.opacity(isHoveringButton ? 0.24 : 0.14),
+                                Color(
+                                    nsColor: SpkHUDPalette.toastUndoBackground(
+                                        hover: isHoveringButton)),
                                 in: Capsule())
                         }
                         .buttonStyle(.plain)
@@ -205,7 +208,7 @@ final class VocabularyToastController {
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 11)
-            .background(Capsule().fill(Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x14 / 255)))
+            .background(Capsule().fill(Color(nsColor: SpkHUDPalette.toastSurface)))
             .padding(12)
             .contentShape(Capsule())
             .onHover { hovering in

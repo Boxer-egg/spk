@@ -168,6 +168,7 @@ private struct DictionaryManagerView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.checkbox)
+                .frame(minWidth: Contrast.minTargetSize, minHeight: Contrast.minTargetSize)
             }
             .width(50)
         }
@@ -196,6 +197,7 @@ private struct DictionaryManagerView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.checkbox)
+                .frame(minWidth: Contrast.minTargetSize, minHeight: Contrast.minTargetSize)
             }
             .width(50)
         }

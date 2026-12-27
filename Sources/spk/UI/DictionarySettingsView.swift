@@ -178,6 +178,9 @@ struct DictionarySettingsView: View {
                         Button(action: { store.deleteRule(id: rule.id) }) {
                             Image(systemName: "trash")
                                 .foregroundStyle(.secondary)
+                                .frame(
+                                    width: Contrast.minTargetSize, height: Contrast.minTargetSize)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help(localized("dict.delete"))
@@ -188,7 +191,7 @@ struct DictionarySettingsView: View {
                         ))
                         .labelsHidden()
                         .toggleStyle(.switch)
-                        .controlSize(.small)
+                        .frame(minHeight: Contrast.minTargetSize)
                     }
                 }
             }
@@ -221,6 +224,9 @@ struct DictionarySettingsView: View {
                         Button(action: { store.deleteTerm(id: item.id) }) {
                             Image(systemName: "trash")
                                 .foregroundStyle(.secondary)
+                                .frame(
+                                    width: Contrast.minTargetSize, height: Contrast.minTargetSize)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help(localized("dict.delete"))
@@ -231,7 +237,7 @@ struct DictionarySettingsView: View {
                         ))
                         .labelsHidden()
                         .toggleStyle(.switch)
-                        .controlSize(.small)
+                        .frame(minHeight: Contrast.minTargetSize)
                     }
                 }
             }

@@ -20,7 +20,8 @@ struct HUDView: View {
             .font(SpkType.hudBody)
             .lineSpacing(4)
             .multilineTextAlignment(.leading)
-            .foregroundColor(viewModel.text.isEmpty ? .secondary : .primary)
+            .foregroundStyle(
+                Color(nsColor: viewModel.text.isEmpty ? SpkHUDPalette.textSecondary : SpkHUDPalette.textPrimary))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .id("textContent")
@@ -35,18 +36,18 @@ struct HUDView: View {
                 } else if viewModel.state == .processing || viewModel.state == .refining {
                     ProgressView()
                         .scaleEffect(0.8)
-                        .tint(SpkBrand.accent)
+                        .tint(Color(nsColor: SpkHUDPalette.accent))
                 } else if viewModel.state == .success {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(SpkBrand.accent)
+                        .foregroundStyle(Color(nsColor: SpkHUDPalette.accent))
                         .font(.system(size: 24))
                 } else if viewModel.state == .confirmCancel {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color(nsColor: SpkHUDPalette.warning))
                         .font(.system(size: 26))
                 } else {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color(nsColor: SpkHUDPalette.error))
                         .font(.system(size: 24))
                 }
             }
@@ -56,7 +57,7 @@ struct HUDView: View {
                 // Large, high-contrast first-Esc warning — readable at a glance.
                 Text(localized("hud.cancelConfirm"))
                     .font(SpkType.hudAlert)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color(nsColor: SpkHUDPalette.warning))
                     .lineLimit(1)
                     .fixedSize()
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -104,6 +105,9 @@ struct HUDView: View {
         // HIG Materials: pick material by semantic role (HUD window) and pair
         // it with vibrant foreground colors rather than picking a tint color.
         .background(HUDMaterialBackground())
+        // Deterministic dark scrim over the material guarantees contrast ratios
+        // stay above WCAG thresholds regardless of wallpaper brightness.
+        .background(Color(nsColor: SpkHUDPalette.surfaceBase).opacity(0.86))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
         .scaleEffect(viewModel.isVisible ? 1.0 : 0.8)
