@@ -8,7 +8,8 @@ private final class ToastPanel: NSPanel {
 
 /// Non-activating dark capsule shown after a manual correction is learned:
 /// green checkmark + "已记住 X" + inline "撤销" button. Stays for 8 seconds
-/// (pausing while hovered) and never steals keyboard focus.
+/// (pausing while hovered) and never steals keyboard focus. Positioned at the
+/// top-right of the screen so it never overlaps the bottom-center dictation HUD.
 final class VocabularyToastController {
     static let shared = VocabularyToastController()
 
@@ -23,17 +24,29 @@ final class VocabularyToastController {
     private init() {}
 
     func showLearned(_ learned: [(LearningEvent, String)]) {
-        guard !learned.isEmpty else { return }
-        events = learned.map(\.0)
-        isUndone = false
-
-        let title: String
-        if learned.count == 1 {
-            title = String(format: localized("toast.remembered"), learned[0].1)
-        } else {
-            title = String(format: localized("toast.rememberedBatch"), learned[0].1, learned.count)
+        // Group linked events (e.g. a rule and a vocabulary term from the same
+        // correction) under one label so Undo rolls them back together.
+        var order: [String] = []
+        var grouped: [String: [LearningEvent]] = [:]
+        for (event, label) in learned {
+            if grouped[label] == nil { order.append(label) }
+            grouped[label, default: []].append(event)
         }
-        showToast(title: title, events: learned.map(\.0))
+        let groups = order.map { (label: $0, events: grouped[$0] ?? []) }
+        showLearnedGroups(groups)
+    }
+
+    func showLearnedGroups(_ groups: [(label: String, events: [LearningEvent])]) {
+        let nonEmpty = groups.filter { !$0.events.isEmpty }
+        guard !nonEmpty.isEmpty else { return }
+        let title: String
+        if nonEmpty.count == 1 {
+            title = String(format: localized("toast.remembered"), nonEmpty[0].label)
+        } else {
+            title = String(format: localized("toast.rememberedBatch"), nonEmpty[0].label, nonEmpty.count)
+        }
+        let allEvents = nonEmpty.flatMap(\.events)
+        showToast(title: title, events: allEvents)
     }
 
     func showToast(title: String, events learnedEvents: [LearningEvent]) {
@@ -61,9 +74,9 @@ final class VocabularyToastController {
     }
 
     private func present() {
-        let view = ToastRootView(model: model)
-        let hostingView = NSHostingView(rootView: view)
-        let size = hostingView.fittingSize
+        let controller = NSHostingController(rootView: ToastRootView(model: model))
+        let proposed = CGSize(width: 520, height: 100)
+        let size = controller.sizeThatFits(in: proposed)
 
         let p: ToastPanel
         if let existing = panel {
@@ -85,13 +98,13 @@ final class VocabularyToastController {
             panel = p
         }
 
-        hostingView.frame = NSRect(origin: .zero, size: size)
-        p.contentView = hostingView
-
+        p.contentViewController = controller
         if let screen = NSScreen.main {
             let rect = screen.visibleFrame
-            let x = rect.midX - size.width / 2
-            let y = rect.minY + 96
+            // Top-right corner below the menu bar: never overlaps the bottom
+            // dictation HUD and does not cover centered text input.
+            let x = rect.maxX - size.width - 20
+            let y = rect.maxY - size.height - 14
             p.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         }
         p.alphaValue = 1
@@ -154,16 +167,19 @@ final class VocabularyToastController {
                             .font(.system(size: 14, weight: .medium))
                     }
                     .foregroundStyle(Color.white.opacity(0.8))
+                    .fixedSize()
                 } else {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color(red: 0x67 / 255, green: 0xAD / 255, blue: 0x82 / 255))
+                            .fixedSize()
 
                         Text(model.title)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Color.white)
                             .lineLimit(1)
+                            .frame(maxWidth: 340, alignment: .leading)
 
                         Button(action: { model.onUndo() }) {
                             HStack(spacing: 5) {
@@ -173,6 +189,7 @@ final class VocabularyToastController {
                                     .font(.system(size: 13, weight: .medium))
                             }
                             .foregroundStyle(.white)
+                            .fixedSize()
                             .padding(.horizontal, 12)
                             .padding(.vertical, 5)
                             .background(
@@ -180,8 +197,10 @@ final class VocabularyToastController {
                                 in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .fixedSize()
                         .onHover { hovering in isHoveringButton = hovering }
                     }
+                    .fixedSize()
                 }
             }
             .padding(.horizontal, 18)
@@ -199,6 +218,5 @@ final class VocabularyToastController {
                 }
             }
         }
-
     }
 }

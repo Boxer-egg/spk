@@ -184,13 +184,15 @@ struct SpeechSegmentAccumulator {
         // recognizer moved on to an unplaced utterance.
         if partialTimelineStart > 0 { return true }
 
-        // Segment list restarted (e.g. 3 -> 1). The recognizer commonly lowers
-        // the segment count by one or two as it revises punctuation/wording of
-        // the SAME utterance (captured: 23 -> 22, no pause, same sentence).
-        // Treating every decrease as a reset committed that partial and then
-        // appended the revised full sentence again. Only a collapse all the
-        // way back to a single fresh segment is a boundary signal.
-        if partialSegmentCount > 1, segmentCount == 1 { return true }
+        // Segment list restarted (e.g. N -> 1). The recognizer lowers and even
+        // collapses the segment count back to 1 while revising wording of the
+        // SAME utterance (captured 2 -> 1 on "有没有必" -> "有必要", pause=0, and
+        // 23 -> 22 on longer sentences). A collapse to 1 is therefore only a
+        // new-utterance boundary when the new text does not substantially
+        // overlap with the previous partial's characters.
+        if partialSegmentCount > 1, segmentCount == 1 {
+            return !Self.sharesSubstantialOverlap(partial, text)
+        }
 
         // Audio says there was a real pause before this speech started, even if
         // the recognizer never placed the previous utterance.
@@ -225,5 +227,30 @@ struct SpeechSegmentAccumulator {
         }
         guard let last = trimmed.last else { return false }
         return terminalCharacters.contains(last)
+    }
+
+    /// Returns true when the two short partials share enough characters in
+    /// order (LCS >= 2 and >= half of the shorter string) to look like an
+    /// in-place revision of one utterance rather than a brand-new sentence.
+    /// One-character new strings never block a boundary: a new sentence very
+    /// often starts with a character that already appeared earlier.
+    static func sharesSubstantialOverlap(_ a: String, _ b: String) -> Bool {
+        let lhs = Array(a.prefix(200))
+        let rhs = Array(b.prefix(200))
+        let minCount = min(lhs.count, rhs.count)
+        guard minCount >= 2 else { return false }
+        return lcsLength(lhs, rhs) >= max(2, (minCount + 1) / 2)
+    }
+
+    private static func lcsLength(_ a: [Character], _ b: [Character]) -> Int {
+        var prev = [Int](repeating: 0, count: b.count + 1)
+        var curr = prev
+        for ca in a {
+            for j in 1...b.count {
+                curr[j] = ca == b[j - 1] ? prev[j - 1] + 1 : max(prev[j], curr[j - 1])
+            }
+            swap(&prev, &curr)
+        }
+        return prev[b.count]
     }
 }

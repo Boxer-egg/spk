@@ -171,6 +171,42 @@ final class SpeechSegmentAccumulatorTests: XCTestCase {
         XCTAssertEqual(acc.combined, "1234，5678")
     }
 
+    /// Regression for 01:27 capture: "有没有必" (2 segments) revised in place to
+    /// "有必要" (1 segment, ts=0, pause=0) then grew to the full sentence. The
+    /// 2->1 collapse must NOT commit "有没有必" and duplicate the prefix.
+    func testTwoToOneSegmentCollapseDuringSharedPrefixRevisionDoesNotSplit() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("有没", segmentCount: 1, timelineStart: 0, pauseBefore: 0)
+        XCTAssertEqual(
+            acc.updatePartial("有没有必", segmentCount: 2, timelineStart: 0, pauseBefore: 0), .updated)
+
+        let outcome = acc.updatePartial("有必要", segmentCount: 1, timelineStart: 0, pauseBefore: 0)
+        XCTAssertEqual(outcome, .updated)
+
+        acc.updatePartial("有必要提交吉他", segmentCount: 4, timelineStart: 0, pauseBefore: 0)
+        XCTAssertEqual(
+            acc.updatePartial("有必要提交吉他吗", segmentCount: 4, timelineStart: 0, pauseBefore: 0), .updated)
+        acc.finish("有必要提交吉他吗？")
+
+        XCTAssertEqual(acc.combined, "有必要提交吉他吗？")
+        XCTAssertEqual(acc.finalizedText, "有必要提交吉他吗？")
+    }
+
+    func testTwoToOneSegmentCollapseWithUnrelatedTextStillStartsANewUtterance() {
+        var acc = SpeechSegmentAccumulator()
+        acc.updatePartial("123", segmentCount: 2, timelineStart: 0)
+        let outcome = acc.updatePartial("5678", segmentCount: 1, timelineStart: 0, pauseBefore: 0)
+
+        XCTAssertEqual(outcome, .newUtterance)
+        XCTAssertEqual(acc.combined, "123，5678")
+    }
+
+    func testSingleCharNewPartialOnCollapseDoesNotBlockBoundary() {
+        XCTAssertFalse(SpeechSegmentAccumulator.sharesSubstantialOverlap("在吃饭呢", "在"))
+        XCTAssertTrue(SpeechSegmentAccumulator.sharesSubstantialOverlap("有没有必", "有必要"))
+        XCTAssertFalse(SpeechSegmentAccumulator.sharesSubstantialOverlap("1234", "5678"))
+    }
+
     func testFinishDoesNotShrinkTheLastPartial() {
         var acc = SpeechSegmentAccumulator()
         acc.updatePartial("无秒无秒", segmentCount: 4, timelineStart: 2.0)

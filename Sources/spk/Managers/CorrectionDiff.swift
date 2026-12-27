@@ -60,6 +60,7 @@ enum CorrectionDiff {
     static func isLearnable(source: String, target: String) -> Bool {
         guard !source.isEmpty, !target.isEmpty, source != target else { return false }
         guard !source.contains("\n"), !target.contains("\n") else { return false }
+        guard !isPinyinLikePair(source: source, target: target) else { return false }
         guard source.contains(where: { $0.isLetter }), target.contains(where: { $0.isLetter }) else { return false }
 
         let hasCJK = source.contains(where: ReplacementEngine.isCJK) || target.contains(where: ReplacementEngine.isCJK)
@@ -79,6 +80,26 @@ enum CorrectionDiff {
         // Avoid learning pure tone/particle phrasing like 什么呢→啥呢.
         guard srcKey != "什么" && dstKey != "啥" else { return false }
         return true
+    }
+
+    /// True for pairs like `显示` → `xian shi`: a pure-Chinese source replaced
+    /// by an uncommitted, space-separated lowercase Pinyin buffer from an IME.
+    /// Real English phrase corrections (e.g. 萨布莱姆test → sublime text) are
+    /// not flagged: their source contains Latin letters or a token is a full
+    /// English word longer than a Pinyin syllable.
+    static func isPinyinLikePair(source: String, target: String) -> Bool {
+        guard source.contains(where: ReplacementEngine.isCJK),
+            !source.contains(where: { $0.isASCII && ($0.isLetter || $0.isNumber) }),
+            !target.contains(where: ReplacementEngine.isCJK),
+            target.contains(" "),
+            target == target.lowercased()
+        else { return false }
+        let tokens = target.split(separator: " ")
+        guard !tokens.isEmpty else { return false }
+        return tokens.allSatisfy { token in
+            guard (1...6).contains(token.count) else { return false }
+            return token.unicodeScalars.allSatisfy { (97...122).contains($0.value) }
+        }
     }
 
     private static func tokenize(_ s: String) -> [Token] {

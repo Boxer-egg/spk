@@ -91,16 +91,67 @@ class LLMManager {
     }
 
     struct CorrectionJudgment: Equatable {
-        enum Kind: String { case rule, vocab }
+        struct Change: Equatable {
+            enum Kind: String { case rule, vocab }
+            let source: String
+            let target: String
+            let kind: Kind
+        }
         let shouldLearn: Bool
-        let source: String
-        let target: String
-        let kind: Kind
+        let changes: [Change]
     }
 
-    /// Parses the LLM's JSON verdict tolerantly (accepts bare JSON or fenced
-    /// ```json blocks) and enforces that source/target are substrings of the
-    /// actual edited slices — a hard guard against model hallucination.
+    private static func parseBoolValue(_ value: Any?) -> Bool? {
+        if let b = value as? Bool { return b }
+        if let n = value as? NSNumber { return n.boolValue }
+        if let s = value as? String {
+            switch s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "true", "1", "yes": return true
+            case "false", "0", "no": return false
+            default: return nil
+            }
+        }
+        return nil
+    }
+
+    /// Resolves the model-provided text to the exact substring present in the
+    /// real text. Tolerates surrounding whitespace and case drift, rejects
+    /// anything not actually there (hallucination guard).
+    private static func resolvedSubstring(_ candidate: String, in text: String) -> String? {
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let range: Range<String.Index>?
+        if let exact = text.range(of: trimmed) {
+            range = exact
+        } else {
+            range = text.range(of: trimmed, options: .caseInsensitive)
+        }
+        guard let r = range else { return nil }
+
+        // Expand partial Latin-word fragments to whole word tokens (letters and
+        // digits only; spaces and punctuation stop expansion so multi-word
+        // phrases like "get hub" are preserved as-is when complete).
+        var lower = r.lowerBound
+        var upper = r.upperBound
+        func isLatinWordChar(_ c: Character) -> Bool {
+            !ReplacementEngine.isCJK(c) && (c.isLetter || c.isNumber)
+        }
+        while lower > text.startIndex {
+            let prev = text[text.index(before: lower)]
+            guard isLatinWordChar(prev) else { break }
+            lower = text.index(before: lower)
+        }
+        while upper < text.endIndex {
+            let next = text[upper]
+            guard isLatinWordChar(next) else { break }
+            upper = text.index(after: upper)
+        }
+        return String(text[lower..<upper])
+    }
+
+    /// Parses the LLM's JSON verdict tolerantly (bare JSON, ```json fences,
+    /// string booleans, single-change or multi-change forms) and enforces that
+    /// each source/target is a substring of the actual edited slices.
     static func parseJudgment(
         from content: String, original: String, corrected: String
     ) throws -> CorrectionJudgment {
@@ -120,28 +171,56 @@ class LLMManager {
         let jsonText = String(text[braceStart...braceEnd])
         guard let data = jsonText.data(using: .utf8),
             let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let shouldLearn = obj["shouldLearn"] as? Bool
+            let shouldLearn = parseBoolValue(obj["shouldLearn"])
         else {
             throw LLMManagerError.invalidResponse
         }
-
-        let source = (obj["source"] as? String) ?? ""
-        let target = (obj["target"] as? String) ?? ""
-        let kindRaw = (obj["kind"] as? String) ?? "rule"
-        let kind: CorrectionJudgment.Kind = (kindRaw == "vocab") ? .vocab : .rule
 
         if !shouldLearn {
-            return CorrectionJudgment(shouldLearn: false, source: "", target: "", kind: .rule)
+            return CorrectionJudgment(shouldLearn: false, changes: [])
         }
 
-        guard !source.isEmpty, !target.isEmpty, source != target,
-            source.count <= 60, target.count <= 60,
-            !source.contains("\n"), !target.contains("\n"),
-            original.contains(source), corrected.contains(target)
-        else {
-            throw LLMManagerError.invalidResponse
+        var rawChanges: [[String: Any]] = []
+        if let array = obj["changes"] as? [[String: Any]] {
+            rawChanges = array
+        } else if obj["source"] != nil || obj["target"] != nil {
+            rawChanges = [[
+                "source": obj["source"] ?? "",
+                "target": obj["target"] ?? "",
+                "kind": obj["kind"] ?? "rule",
+            ]]
         }
-        return CorrectionJudgment(shouldLearn: true, source: source, target: target, kind: kind)
+
+        var changes: [CorrectionJudgment.Change] = []
+        for raw in rawChanges.prefix(3) {
+            guard let rawSource = raw["source"] as? String,
+                let rawTarget = raw["target"] as? String,
+                let source = resolvedSubstring(rawSource, in: original),
+                let target = resolvedSubstring(rawTarget, in: corrected)
+            else { continue }
+            let kindRaw = ((raw["kind"] as? String) ?? "rule").lowercased()
+            let kind: CorrectionJudgment.Change.Kind = kindRaw == "vocab" ? .vocab : .rule
+            guard source != target, source.count <= 60, target.count <= 60,
+                !source.contains("\n"), !target.contains("\n"),
+                !CorrectionDiff.isPinyinLikePair(source: source, target: target)
+            else { continue }
+            if !changes.contains(where: { $0.source == source && $0.target == target }) {
+                changes.append(CorrectionJudgment.Change(source: source, target: target, kind: kind))
+            }
+        }
+            guard !changes.isEmpty else { throw LLMManagerError.invalidResponse }
+        // De-duplicate by target too so one noisy duplicate fragment doesn't
+        // produce a second, conflicting card for the same learned word.
+        var seenTargets = Set<String>()
+        var deduped: [CorrectionJudgment.Change] = []
+        for c in changes {
+            let key = c.target.lowercased()
+            if !seenTargets.contains(key) {
+                seenTargets.insert(key)
+                deduped.append(c)
+            }
+        }
+        return CorrectionJudgment(shouldLearn: true, changes: deduped)
     }
 
     /// Calls the configured LLM once to judge a manual correction. Only runs
@@ -159,13 +238,16 @@ class LLMManager {
         let clipOriginal = String(original.prefix(600))
         let clipCorrected = String(corrected.prefix(600))
         let sys = """
-            你是中文语音听写纠错助手。用户听写了一段文字后在输入框里手动修改了它。请判断这次修改是不是在纠正「听写识别错误」，并提取最小对应的改动。
+            你是中文语音听写纠错助手。用户听写了一段文字后在输入框里手动修改了它。请判断这次修改是不是在纠正「听写识别错误」，并提取所有最小对应的改动（最多 3 处）。
             只输出 JSON（不要任何解释、不要 Markdown）：
-            {"shouldLearn":true或false,"source":"...","target":"...","kind":"rule或vocab"}
+            {"shouldLearn":true,"changes":[{"source":"原文中的错误片段","target":"改后的正确片段","kind":"rule或vocab"}]}
+            如果只是语气润色、口语习惯、措辞或语序调整（不是纠正听错）→ 输出 {"shouldLearn":false,"changes":[]}。
             规则：
-            1. 纠正听错的人名、术语、同音/近音错别字 → shouldLearn=true；若只是语气润色、口语习惯、措辞或语序调整（例如「什么呢」改成「啥呢」、加删语气词）→ shouldLearn=false。
-            2. source 和 target 只包含被修改的最小完整字、词或短语，绝不包含用户没改的相邻词（例如把「胖帮我」里的「胖」改成「盘」，帮我 没改，绝不能写进 source 或 target）。source 必须逐字出现在「原文片段」中，target 必须逐字出现在「改后片段」中。
-            3. kind 取值："rule" 表示可作为替换规则自动替换（明确的错别字/错词纠正，包括用户改对的单个汉字如 胖→盘，都选 rule）；"vocab" 表示把 target 加入词表让识别模型偏置（适合英文专名/术语，如 Arion）。
+            1. 纠正听错的人名、术语、同音/近音错别字、英文词误识别（如 接送→json、萨布莱姆test→sublime text）→ shouldLearn=true。
+            2. 必须按「完整单词或完整词组」对齐，严禁截取单词内部的半截字母！例如用户把 get hub 删一部分再补字变成 github，这是「同一个词被纠正」，应输出一条 {"source":"get hub","target":"github"}，绝不能拆成 "et"→"it" 或输出 "gh" 这类半截字母。
+            3. 绝不包含用户没改的相邻词（例如把「胖帮我」里的「胖」改成「盘」，帮我 没改，绝不能写进 source 或 target）。source 必须逐字出现在「原文片段」中，target 必须逐字出现在「改后片段」中。
+            4. 宁缺毋滥：只返回你确定是听写识别错误的改动（最多 3 处）。如果只是同一处术语纠正，就只返回这一条，不要额外附带其他猜测性的无关改动（例如不要把别的词配上一个半截字母）。纯语气/措辞修改（如「什么呢」改「啥呢」）不要返回。
+            5. kind 取值："rule" 表示明确的错别字/错词替换规则（包括中文错字、固定错误写法）；"vocab" 表示 target 是正确的专有名词/术语（如 github、Arion、JSON），适合加入词表让识别模型偏置。注意：只要 kind 为 vocab 且是识别错误，系统也会同时保存 source→target 的替换对应关系。
             """
         let user = """
             上文：\(contextBefore)
@@ -182,9 +264,11 @@ class LLMManager {
                     do {
                         completion(.success(try Self.parseJudgment(from: content, original: clipOriginal, corrected: clipCorrected)))
                     } catch {
+                        Diag.log("learn AI parse failed (\(error.localizedDescription)); raw=\(content.prefix(300))")
                         completion(.failure(error))
                     }
                 case .failure(let error):
+                    Diag.log("learn AI request failed: \(error.localizedDescription)")
                     completion(.failure(error))
                 }
             })

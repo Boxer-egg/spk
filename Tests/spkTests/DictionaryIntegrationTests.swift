@@ -83,6 +83,23 @@ final class DictionaryIntegrationTests: XCTestCase {
         for p in panels { p.orderOut(nil) }
     }
 
+    func testToastPositionDoesNotOverlapDictationHUD() {
+        let fakeEvent = LearningEvent(
+            id: UUID(), timestamp: Date(), summary: "github",
+            addedTermIDs: [], addedRuleIDs: [], modifiedRulesBefore: [], isUndone: false)
+        VocabularyToastController.shared.showLearnedGroups([(label: "github", events: [fakeEvent])])
+        let panels = NSApp.windows.filter { $0 is NSPanel && $0.isVisible && $0.level == .floating }
+        let hudFrame = HUDPanel.shared.frame
+        for panel in panels where panel.frame.width < 600 {
+            XCTAssertFalse(
+                NSIntersectsRect(panel.frame, hudFrame),
+                "Learn toast frame \(panel.frame) overlaps HUD frame \(hudFrame)")
+            // Enough width for full "已记住 github" + Undo button (no squeezed button).
+            XCTAssertGreaterThan(panel.frame.width, 180)
+        }
+        for p in panels { p.orderOut(nil) }
+    }
+
     func testDictionaryManagerWindowIsResizable() {
         DictionaryManagerWindowController.shared.show()
         guard let window = DictionaryManagerWindowController.shared.window else {

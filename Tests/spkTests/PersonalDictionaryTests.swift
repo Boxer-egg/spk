@@ -139,6 +139,17 @@ final class PersonalDictionaryTests: XCTestCase {
         XCTAssertFalse(out.contains(where: { $0.source.contains("帮我") || $0.target.contains("帮我") }), "\(out)")
     }
 
+    func testRejectsUncommittedPinyinPairs() {
+        XCTAssertTrue(CorrectionDiff.isPinyinLikePair(source: "显示", target: "xian shi"))
+        XCTAssertFalse(CorrectionDiff.isLearnable(source: "显示", target: "xian shi"))
+        XCTAssertTrue(CorrectionDiff.isPinyinLikePair(source: "打开", target: "da kai"))
+        // Real English phrase corrections are not rejected.
+        XCTAssertFalse(CorrectionDiff.isPinyinLikePair(source: "艾瑞恩", target: "Arion"))
+        XCTAssertFalse(CorrectionDiff.isPinyinLikePair(source: "萨布莱姆test", target: "sublime text"))
+        XCTAssertFalse(CorrectionDiff.isPinyinLikePair(source: "萨布莱姆", target: "sublime text"))
+        XCTAssertFalse(CorrectionDiff.isPinyinLikePair(source: "hello", target: "git push"))
+    }
+
     func testDiffRejectsTonePhrasingChange() {
         let out = CorrectionDiff.extract(original: "你看什么呢", corrected: "你看啥呢")
         XCTAssertTrue(out.isEmpty, "Phrasing change should not become a replacement rule: \(out)")

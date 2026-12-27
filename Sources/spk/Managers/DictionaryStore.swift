@@ -271,6 +271,10 @@ final class DictionaryStore: ObservableObject {
     /// Entry point for automatic correction learning: adds a replacement rule
     /// and records a reversible event. Rejects conflicts/duplicates quietly.
     func learnReplacement(source: String, target: String) -> LearningEvent? {
+        guard !CorrectionDiff.isPinyinLikePair(source: source, target: target) else {
+            Diag.log("learn rejected pinyin-like pair: \(source) -> \(target)")
+            return nil
+        }
         do {
             return try addRule(sourcesRaw: source, targetRaw: target, source: .autoLearn)
         } catch {
