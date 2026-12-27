@@ -58,6 +58,20 @@ GitHub Actions 从仓库 secrets 导入同一张证书，因此 Release 产物�
 
 未配置这两个 secret 时会自动回退为 ad-hoc 签名，发布流程不会中断。
 
+### 本地打包与上传 Release（推荐，避开 CI 排队）
+
+GitHub 托管的 `macos-latest` runner 偶尔会长时间排队甚至被取消。项目提供了 `Scripts/release.sh`，在本机用同一条 `make` 流水线与同一个 `Spk Local Code Signing` 证书构建签名，打包后自动校验签名、`Assets.car` 与资源包完整性，且每次都从零生成 zip（不会出现 zip 里叠多个旧 App 的问题）。
+
+```bash
+# 只在本地产出并校验 .build/Spk.zip（不上传任何东西）
+./Scripts/release.sh
+
+# 本地打包并直接发布到 GitHub Release（使用 gh CLI，可用 https_proxy 走代理）
+./Scripts/release.sh --upload v1.7.1 --latest --notes-file release_notes.md
+```
+
+产物签名证书与本机日常运行完全一致，不会触发权限失效。如需强制全量重编译可加 `--clean`。
+
 ## 权限要求
 
 首次启动需授权以下系统权限（系统设置 → 隐私与安全性）：
