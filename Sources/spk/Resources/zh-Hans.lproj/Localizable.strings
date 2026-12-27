@@ -27,7 +27,7 @@
 "api.key" = "API 密钥";
 "api.model" = "模型";
 "api.test" = "测试连接";
-"api.testing" = "测试中...";
+"api.testing" = "测试中…";
 "api.status.info" = "点击上方按钮测试连接状态";
 "api.status.success" = "连接成功";
 "api.status.error" = "错误：%@";
@@ -56,14 +56,14 @@
 "menu.history" = "历史记录（%d）";
 "menu.history.empty" = "无历史记录";
 "menu.history.more" = "还有 %d 条记录";
-"menu.history.clear" = "清除历史记录...";
+"menu.history.clear" = "清除历史记录…";
 "menu.history.clear.title" = "清除历史记录？";
 "menu.history.clear.message" = "确定要清除所有历史记录吗？此操作无法撤销。";
 "menu.history.clear.confirm" = "清除";
 "menu.history.clear.cancel" = "取消";
 "menu.llm" = "让 AI 优化";
-"menu.settings" = "设置...";
-"menu.quit" = "退出";
+"menu.settings" = "设置…";
+"menu.quit" = "退出 Spk";
 "menu.statistics.today" = "今日使用次数：%d";
 "menu.statistics.words" = "总字数：%d";
 "menu.permissions" = "权限";
@@ -80,17 +80,17 @@
 "menu.permissions.inputMonitoring.purpose" = "用于接收 Esc 键取消听写";
 "menu.inputDevice" = "输入设备";
 "menu.inputDevice.systemDefault" = "系统默认";
-"menu.history.paste" = "粘贴此内容";
+"menu.history.paste" = "粘贴";
 "menu.history.openAudio" = "打开原始音频";
-"menu.history.viewOriginal" = "查看原始内容...";
+"menu.history.viewOriginal" = "查看原文";
 "menu.history.original.title" = "原始内容";
 "menu.history.original.copy" = "复制";
 "menu.history.original.close" = "关闭";
 
 /* HUD */
-"hud.listening" = "正在倾听...";
-"hud.processing" = "处理中...";
-"hud.refining" = "正在润色...";
+"hud.listening" = "正在倾听…";
+"hud.processing" = "处理中…";
+"hud.refining" = "正在润色…";
 
 /* SpeechSettingsView */
 "speech.title" = "语音识别";
@@ -146,7 +146,7 @@
 
 /* Personal Dictionary */
 "settings.tab.dictionary" = "词典";
-"menu.dictionaryManager" = "打开完整词典管理器…";
+"menu.dictionaryManager" = "词典管理…";
 "toast.remembered" = "已记住 %@";
 "toast.rememberedBatch" = "已记住 %1$@ 等 %2$d 项";
 "toast.undo" = "撤销";
@@ -202,3 +202,5 @@
 "dict.aiJudge.title" = "用 AI 判断语义（更准）";
 "dict.aiJudge.subtitle" = "仅在你修改听写文字时调用一次模型，普通听写不调用；未配置 Key 时走本地规则";
 "dict.autoLearn.footer" = "学到的内容会弹黑胶囊提示，8 秒内可撤销（鼠标移入暂停）；绝不读取密码框。";
+"menu.history.copy" = "复制到剪贴板";
+"menu.history.openLatestAudio" = "播放最近录音";

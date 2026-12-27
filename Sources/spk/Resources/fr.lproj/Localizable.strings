@@ -24,7 +24,7 @@
 "api.key" = "Clé API";
 "api.model" = "Modèle";
 "api.test" = "Tester la connexion";
-"api.testing" = "Test en cours...";
+"api.testing" = "Test en cours…";
 "api.status.info" = "Cliquez sur le bouton ci-dessus pour tester l'état de la connexion";
 "api.status.success" = "Réussi";
 "api.status.error" = "Erreur : %@";
@@ -53,14 +53,14 @@
 "menu.history" = "History (%d)";
 "menu.history.empty" = "Aucun historique";
 "menu.history.more" = "%d entrées supplémentaires";
-"menu.history.clear" = "Effacer l'historique...";
+"menu.history.clear" = "Effacer l'historique…";
 "menu.history.clear.title" = "Effacer l'historique ?";
 "menu.history.clear.message" = "Voulez-vous vraiment effacer tout l'historique ? Cette action est irréversible.";
 "menu.history.clear.confirm" = "Effacer";
 "menu.history.clear.cancel" = "Annuler";
 "menu.llm" = "AI Optimize";
-"menu.settings" = "Réglages...";
-"menu.quit" = "Quitter";
+"menu.settings" = "Réglages…";
+"menu.quit" = "Quitter Spk";
 "menu.statistics.today" = "Aujourd'hui : %d";
 "menu.statistics.words" = "Mots totaux : %d";
 "menu.permissions" = "Autorisations";
@@ -79,7 +79,7 @@
 "menu.inputDevice.systemDefault" = "Par défaut du système";
 "menu.history.paste" = "Coller";
 "menu.history.openAudio" = "Ouvrir l'audio original";
-"menu.history.viewOriginal" = "Voir l'original...";
+"menu.history.viewOriginal" = "Voir l'original";
 "menu.history.original.title" = "Texte original";
 "menu.history.original.copy" = "Copier";
 "menu.history.original.close" = "Fermer";
@@ -140,7 +140,7 @@
 
 /* Personal Dictionary */
 "settings.tab.dictionary" = "Dictionnaire";
-"menu.dictionaryManager" = "Gestionnaire du dictionnaire…";
+"menu.dictionaryManager" = "Dictionnaire…";
 "toast.remembered" = "Mémorisé : %@";
 "toast.rememberedBatch" = "Mémorisé : %1$@ et %2$d autres";
 "toast.undo" = "Annuler";
@@ -196,3 +196,5 @@
 "dict.aiJudge.title" = "Jugement sémantique par IA";
 "dict.aiJudge.subtitle" = "Un seul appel lors d'une correction manuelle, jamais à la dictée simple";
 "dict.autoLearn.footer" = "Apprentissages annulables pendant 8 s. Jamais de mots de passe.";
+"menu.history.copy" = "Copier";
+"menu.history.openLatestAudio" = "Lire le dernier audio";

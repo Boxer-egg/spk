@@ -24,7 +24,7 @@
 "api.key" = "API キー";
 "api.model" = "モデル";
 "api.test" = "接続をテスト";
-"api.testing" = "テスト中...";
+"api.testing" = "テスト中…";
 "api.status.info" = "上のボタンをクリックして接続状況をテストしてください";
 "api.status.success" = "成功";
 "api.status.error" = "エラー：%@";
@@ -53,14 +53,14 @@
 "menu.history" = "History (%d)";
 "menu.history.empty" = "履歴なし";
 "menu.history.more" = "さらに %d 件";
-"menu.history.clear" = "履歴をクリア...";
+"menu.history.clear" = "履歴を消去…";
 "menu.history.clear.title" = "履歴をクリアしますか？";
 "menu.history.clear.message" = "すべての履歴をクリアしてもよろしいですか？この操作は元に戻せません。";
 "menu.history.clear.confirm" = "クリア";
 "menu.history.clear.cancel" = "キャンセル";
 "menu.llm" = "AI Optimize";
-"menu.settings" = "設定...";
-"menu.quit" = "終了";
+"menu.settings" = "設定…";
+"menu.quit" = "Spk を終了";
 "menu.statistics.today" = "今日：%d";
 "menu.statistics.words" = "総文字数：%d";
 "menu.permissions" = "権限";
@@ -77,9 +77,9 @@
 "menu.permissions.inputMonitoring.purpose" = "Esc キーでディクテーションをキャンセルするために使用";
 "menu.inputDevice" = "入力デバイス";
 "menu.inputDevice.systemDefault" = "システムデフォルト";
-"menu.history.paste" = "貼り付け";
+"menu.history.paste" = "ペースト";
 "menu.history.openAudio" = "元の音声を開く";
-"menu.history.viewOriginal" = "元の内容を表示...";
+"menu.history.viewOriginal" = "原文を表示";
 "menu.history.original.title" = "元の内容";
 "menu.history.original.copy" = "コピー";
 "menu.history.original.close" = "閉じる";
@@ -140,7 +140,7 @@
 
 /* Personal Dictionary */
 "settings.tab.dictionary" = "辞書";
-"menu.dictionaryManager" = "辞書マネージャーを開く…";
+"menu.dictionaryManager" = "辞書管理…";
 "toast.remembered" = "%@ を覚えました";
 "toast.rememberedBatch" = "%1$@ ほか %2$d 件を記憶";
 "toast.undo" = "取り消す";
@@ -196,3 +196,5 @@
 "dict.aiJudge.title" = "AIで意味判断する";
 "dict.aiJudge.subtitle" = "手動修正時のみ1回呼び出し、通常の入力では呼びません";
 "dict.autoLearn.footer" = "学習は8秒間取り消せます。パスワード欄は読みません。";
+"menu.history.copy" = "クリップボードにコピー";
+"menu.history.openLatestAudio" = "最新の録音を再生";

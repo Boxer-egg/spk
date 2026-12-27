@@ -24,7 +24,7 @@
 "api.key" = "API-Schlüssel";
 "api.model" = "Modell";
 "api.test" = "Verbindung testen";
-"api.testing" = "Teste...";
+"api.testing" = "Teste…";
 "api.status.info" = "Klicke auf die Schaltfläche oben, um den Verbindungsstatus zu testen";
 "api.status.success" = "Erfolgreich";
 "api.status.error" = "Fehler: %@";
@@ -53,14 +53,14 @@
 "menu.history" = "History (%d)";
 "menu.history.empty" = "Kein Verlauf";
 "menu.history.more" = "%d weitere Einträge";
-"menu.history.clear" = "Verlauf löschen...";
+"menu.history.clear" = "Verlauf löschen…";
 "menu.history.clear.title" = "Verlauf löschen?";
 "menu.history.clear.message" = "Möchtest du wirklich den gesamten Verlauf löschen? Diese Aktion kann nicht rückgängig gemacht werden.";
 "menu.history.clear.confirm" = "Löschen";
 "menu.history.clear.cancel" = "Abbrechen";
 "menu.llm" = "AI Optimize";
-"menu.settings" = "Einstellungen...";
-"menu.quit" = "Beenden";
+"menu.settings" = "Einstellungen…";
+"menu.quit" = "Spk beenden";
 "menu.statistics.today" = "Heute: %d";
 "menu.statistics.words" = "Wörter gesamt: %d";
 "menu.permissions" = "Berechtigungen";
@@ -79,7 +79,7 @@
 "menu.inputDevice.systemDefault" = "Systemstandard";
 "menu.history.paste" = "Einfügen";
 "menu.history.openAudio" = "Originalaudio öffnen";
-"menu.history.viewOriginal" = "Original anzeigen...";
+"menu.history.viewOriginal" = "Original anzeigen";
 "menu.history.original.title" = "Originaltext";
 "menu.history.original.copy" = "Kopieren";
 "menu.history.original.close" = "Schließen";
@@ -140,7 +140,7 @@
 
 /* Personal Dictionary */
 "settings.tab.dictionary" = "Wörterbuch";
-"menu.dictionaryManager" = "Wörterbuch-Manager…";
+"menu.dictionaryManager" = "Wörterbuch…";
 "toast.remembered" = "%@ gemerkt";
 "toast.rememberedBatch" = "%1$@ und %2$d weitere";
 "toast.undo" = "Widerrufen";
@@ -196,3 +196,5 @@
 "dict.aiJudge.title" = "KI-Bedeutungsprüfung";
 "dict.aiJudge.subtitle" = "Nur ein Aufruf bei manueller Korrektur, nie beim normalen Diktat";
 "dict.autoLearn.footer" = "Gelerntes ist 8 s widerrufbar. Passwortfelder werden nie gelesen.";
+"menu.history.copy" = "Kopieren";
+"menu.history.openLatestAudio" = "Letzte Aufnahme abspielen";

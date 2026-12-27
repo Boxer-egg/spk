@@ -263,16 +263,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
 
         let menu = NSMenu()
 
-        // Hotkey discoverability anchor (Blurt's top row: how to trigger dictation).
+        // HIG Menus: icon treatment must be uniform within each menu group.
+        // Group 1: hotkey discoverability info row (no icons).
         let hintItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         hintItem.isEnabled = false
-        hintItem.image = menuIcon("keyboard")
         triggerHintItem = hintItem
         menu.addItem(hintItem)
 
         menu.addItem(NSMenuItem.separator())
 
-        // Settings + quick toggle
+        // Group 2: window-opening commands (all have icons).
         let settingsItem = NSMenuItem(
             title: localized("menu.settings"), action: #selector(openSettings),
             keyEquivalent: ",")
@@ -287,11 +287,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         dictionaryItem.image = menuIcon("character.book.closed")
         menu.addItem(dictionaryItem)
 
+        menu.addItem(NSMenuItem.separator())
+
+        // Group 3: toggle attribute — use native checkmark state, no decorative icon.
         let llmToggle = NSMenuItem(
             title: localized("menu.llm"), action: #selector(toggleLLM), keyEquivalent: "l")
         llmToggle.target = self
         llmToggle.state = SettingsManager.shared.isLLMEnabled ? .on : .off
-        llmToggle.image = menuIcon("sparkles")
         llmMenuItem = llmToggle
         menu.addItem(llmToggle)
 
@@ -542,7 +544,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             guard let item = permissionItems[kind.rawValue] else { continue }
             let granted = kind.isGranted
             allGranted = allGranted && granted
-            item.state = granted ? .on : .off
+            // Action item (opens System Settings), not a toggle: colored status
+            // icon communicates state by both shape and color, without checkmark.
+            item.state = .off
             item.image = menuIcon(
                 granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
                 tint: granted ? .systemGreen : .systemOrange)
@@ -605,64 +609,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             let item = NSMenuItem(
                 title: localized("menu.history.empty"), action: nil, keyEquivalent: "")
             item.isEnabled = false
-            item.image = menuIcon("tray")
             historyMenu.addItem(item)
         } else {
-            let maxChars = 50
             for entry in entries.prefix(10) {
-                let dateFormatter = DateFormatter()
-                dateFormatter.dateStyle = .short
-                dateFormatter.timeStyle = .short
-                let dateStr = dateFormatter.string(from: entry.timestamp)
-                let prefix = "\(dateStr): "
                 let text = entry.refinedText ?? entry.originalText
-                let title: String
-                if prefix.count + text.count > maxChars {
-                    if prefix.count >= maxChars - 3 {
-                        title = String(prefix.prefix(maxChars - 3)) + "..."
-                    } else {
-                        let remain = maxChars - prefix.count - 3
-                        title = prefix + String(text.prefix(remain)) + "..."
-                    }
-                } else {
-                    title = prefix + text
-                }
-                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                // HIG Menus: keep submenus to a single level. Clicking a row pastes
+                // directly; holding Option swaps in a single alternate action.
+                let item = NSMenuItem(
+                    title: Self.historyMenuTitle(for: text),
+                    action: #selector(pasteHistoryItem(_:)), keyEquivalent: "")
+                item.target = self
                 item.representedObject = entry
-
-                let submenu = NSMenu()
-                let pasteItem = NSMenuItem(
-                    title: localized("menu.history.paste"), action: #selector(pasteHistoryItem(_:)),
-                    keyEquivalent: "")
-                pasteItem.target = self
-                pasteItem.representedObject = entry
-                pasteItem.image = menuIcon("doc.on.clipboard")
-                submenu.addItem(pasteItem)
-
-                let viewOriginalItem = NSMenuItem(
-                    title: localized("menu.history.viewOriginal"),
-                    action: #selector(viewOriginalHistoryItem(_:)), keyEquivalent: "")
-                viewOriginalItem.target = self
-                viewOriginalItem.representedObject = entry
-                viewOriginalItem.image = menuIcon("eye")
-                submenu.addItem(viewOriginalItem)
-
-                let openAudioItem = NSMenuItem(
-                    title: localized("menu.history.openAudio"),
-                    action: #selector(openHistoryAudio(_:)), keyEquivalent: "")
-                openAudioItem.target = self
-                openAudioItem.representedObject = entry
-                openAudioItem.image = menuIcon("waveform")
-                if entry.audioFilename == nil {
-                    openAudioItem.isEnabled = false
-                }
-                submenu.addItem(openAudioItem)
-
-                item.submenu = submenu
                 historyMenu.addItem(item)
+
+                let copyAlt = NSMenuItem(
+                    title: localized("menu.history.copy"),
+                    action: #selector(copyHistoryItem(_:)), keyEquivalent: "")
+                copyAlt.target = self
+                copyAlt.representedObject = entry
+                copyAlt.keyEquivalentModifierMask = [.option]
+                copyAlt.isAlternate = true
+                historyMenu.addItem(copyAlt)
             }
             if entries.count > 10 {
-                historyMenu.addItem(NSMenuItem.separator())
                 let moreItem = NSMenuItem(
                     title: String(format: localized("menu.history.more"), entries.count - 10),
                     action: nil, keyEquivalent: "")
@@ -670,13 +639,47 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
                 historyMenu.addItem(moreItem)
             }
             historyMenu.addItem(NSMenuItem.separator())
-            let clearItem = NSMenuItem(
-                title: localized("menu.history.clear"), action: #selector(clearHistory(_:)),
-                keyEquivalent: "")
-            clearItem.target = self
-            clearItem.image = menuIcon("trash")
-            historyMenu.addItem(clearItem)
         }
+
+        // Bottom group: text-only items without icons so icon treatment stays
+        // uniform; kept visible and disabled when unavailable (HIG).
+        let latestAudioEntry = entries.first {
+            guard let filename = $0.audioFilename else { return false }
+            let url = AudioRecorderManager.shared.urlForAudio(named: filename)
+            return FileManager.default.fileExists(atPath: url.path)
+        }
+        let playItem = NSMenuItem(
+            title: localized("menu.history.openLatestAudio"),
+            action: #selector(openHistoryAudio(_:)), keyEquivalent: "")
+        playItem.target = self
+        playItem.representedObject = latestAudioEntry
+        playItem.isEnabled = latestAudioEntry != nil
+        historyMenu.addItem(playItem)
+
+        let clearItem = NSMenuItem(
+            title: localized("menu.history.clear"), action: #selector(clearHistory(_:)),
+            keyEquivalent: "")
+        clearItem.target = self
+        clearItem.isEnabled = !entries.isEmpty
+        historyMenu.addItem(clearItem)
+    }
+
+    /// Compact single-line menu label using the typographic ellipsis (…).
+    static func historyMenuTitle(for raw: String, maxChars: Int = 34) -> String {
+        let collapsed = raw
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard collapsed.count > maxChars else { return collapsed }
+        return String(collapsed.prefix(maxChars - 1)) + "…"
+    }
+
+    @objc func copyHistoryItem(_ sender: NSMenuItem) {
+        guard let entry = sender.representedObject as? HistoryEntry else { return }
+        let text = entry.refinedText ?? entry.originalText
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 
     @objc func pasteHistoryItem(_ sender: NSMenuItem) {

@@ -24,7 +24,7 @@
 "api.key" = "Clave de API";
 "api.model" = "Modelo";
 "api.test" = "Probar conexión";
-"api.testing" = "Probando...";
+"api.testing" = "Probando…";
 "api.status.info" = "Haz clic en el botón de arriba para probar la conexión";
 "api.status.success" = "Exitoso";
 "api.status.error" = "Error: %@";
@@ -53,14 +53,14 @@
 "menu.history" = "History (%d)";
 "menu.history.empty" = "Sin historial";
 "menu.history.more" = "%d entradas más";
-"menu.history.clear" = "Borrar historial...";
+"menu.history.clear" = "Borrar historial…";
 "menu.history.clear.title" = "¿Borrar historial?";
 "menu.history.clear.message" = "¿Estás seguro de que quieres borrar todo el historial? Esta acción no se puede deshacer.";
 "menu.history.clear.confirm" = "Borrar";
 "menu.history.clear.cancel" = "Cancelar";
 "menu.llm" = "AI Optimize";
-"menu.settings" = "Configuración...";
-"menu.quit" = "Salir";
+"menu.settings" = "Ajustes…";
+"menu.quit" = "Salir de Spk";
 "menu.statistics.today" = "Hoy: %d";
 "menu.statistics.words" = "Palabras totales: %d";
 "menu.permissions" = "Permisos";
@@ -79,7 +79,7 @@
 "menu.inputDevice.systemDefault" = "Predeterminado del sistema";
 "menu.history.paste" = "Pegar";
 "menu.history.openAudio" = "Abrir audio original";
-"menu.history.viewOriginal" = "Ver original...";
+"menu.history.viewOriginal" = "Ver original";
 "menu.history.original.title" = "Texto original";
 "menu.history.original.copy" = "Copiar";
 "menu.history.original.close" = "Cerrar";
@@ -140,7 +140,7 @@
 
 /* Personal Dictionary */
 "settings.tab.dictionary" = "Diccionario";
-"menu.dictionaryManager" = "Administrador del diccionario…";
+"menu.dictionaryManager" = "Diccionario…";
 "toast.remembered" = "Aprendido: %@";
 "toast.rememberedBatch" = "Aprendido: %1$@ y %2$d más";
 "toast.undo" = "Deshacer";
@@ -196,3 +196,5 @@
 "dict.aiJudge.title" = "Juzgar con IA";
 "dict.aiJudge.subtitle" = "Solo llama al modelo al corregir, no al dictar normalmente";
 "dict.autoLearn.footer" = "Lo aprendido se puede deshacer en 8 s. Nunca lee contraseñas.";
+"menu.history.copy" = "Copiar al portapapeles";
+"menu.history.openLatestAudio" = "Reproducir último audio";

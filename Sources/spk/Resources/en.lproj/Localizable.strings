@@ -26,7 +26,7 @@
 "api.key" = "API Key";
 "api.model" = "Model";
 "api.test" = "Test Connection";
-"api.testing" = "Testing...";
+"api.testing" = "Testing…";
 "api.status.info" = "Click the button above to test connection status";
 "api.status.success" = "Successful";
 "api.status.error" = "Error: %@";
@@ -55,14 +55,14 @@
 "menu.history" = "History (%d)";
 "menu.history.empty" = "No history";
 "menu.history.more" = "%d more entries";
-"menu.history.clear" = "Clear History...";
+"menu.history.clear" = "Clear History…";
 "menu.history.clear.title" = "Clear History?";
 "menu.history.clear.message" = "Are you sure you want to clear all history? This action cannot be undone.";
 "menu.history.clear.confirm" = "Clear";
 "menu.history.clear.cancel" = "Cancel";
 "menu.llm" = "AI Optimize";
-"menu.settings" = "Settings...";
-"menu.quit" = "Quit";
+"menu.settings" = "Settings…";
+"menu.quit" = "Quit Spk";
 "menu.statistics.today" = "Today: %d";
 "menu.statistics.words" = "Total Words: %d";
 "menu.permissions" = "Permissions";
@@ -81,15 +81,15 @@
 "menu.inputDevice.systemDefault" = "System Default";
 "menu.history.paste" = "Paste";
 "menu.history.openAudio" = "Open Original Audio";
-"menu.history.viewOriginal" = "View Original...";
+"menu.history.viewOriginal" = "View Original";
 "menu.history.original.title" = "Original Text";
 "menu.history.original.copy" = "Copy";
 "menu.history.original.close" = "Close";
 
 /* HUD */
-"hud.listening" = "Listening...";
-"hud.processing" = "Processing...";
-"hud.refining" = "Refining...";
+"hud.listening" = "Listening…";
+"hud.processing" = "Processing…";
+"hud.refining" = "Refining…";
 
 /* SpeechSettingsView */
 "speech.title" = "Speech Recognition";
@@ -201,3 +201,5 @@
 "dict.aiJudge.title" = "Use AI for Semantic Judgment";
 "dict.aiJudge.subtitle" = "Only calls the model once when you edit dictated text (not on plain dictation)";
 "dict.autoLearn.footer" = "High-confidence fixes are learned with an 8-second Undo toast. Password fields are never read.";
+"menu.history.copy" = "Copy to Clipboard";
+"menu.history.openLatestAudio" = "Play Latest Audio";
