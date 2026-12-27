@@ -204,3 +204,27 @@
 "perm.mic.deniedShort" = "Microphone access needed — enable via menu bar Permissions";
 "perm.speech.deniedShort" = "Speech access needed — enable via menu bar Permissions";
 "perm.opensSystemPrompt" = "Clicking “Continue” opens the macOS system permission prompt.";
+
+/* API friendly errors (GOV.UK) */
+"api.err.missingKey.summary" = "Enter your API key";
+"api.err.missingKey.hint" = "Paste your key into the API Key field above to fetch models automatically.";
+"api.err.invalidURL.summary" = "The API base URL format is incorrect";
+"api.err.invalidURL.hint" = "Check the Base URL and include http:// or https://, for example https://api.deepseek.com/v1.";
+"api.err.auth.summary" = "The API key is invalid or has no permission";
+"api.err.auth.hint" = "Check for typos or extra spaces in the API Key field, or create a new key in your provider dashboard.";
+"api.err.notFound.summary" = "The interface or model address was not found";
+"api.err.notFound.hint" = "Check whether the Base URL path (such as /v1) is complete, then click Refresh Models again.";
+"api.err.rate.summary" = "Too many requests or insufficient account quota";
+"api.err.rate.hint" = "Wait a moment and try again, or sign in to your provider dashboard to check balance and rate limits.";
+"api.err.server.summary" = "The model service is temporarily unavailable";
+"api.err.server.hint" = "This is a provider-side problem, not a problem with your input. Please wait a few minutes and try again.";
+"api.err.timeout.summary" = "The connection to the model service timed out";
+"api.err.timeout.hint" = "Check your network connection. If reaching an overseas endpoint, make sure your network proxy is active.";
+"api.err.network.summary" = "Cannot connect to the model server";
+"api.err.network.hint" = "Check your internet or proxy settings. For a local model service, make sure the server app is running.";
+"api.err.tls.summary" = "Secure connection (HTTPS) verification failed";
+"api.err.tls.hint" = "Check your Mac system clock, or confirm your proxy or security software is not blocking HTTPS certificates.";
+"api.err.emptyModels.summary" = "Connected, but the interface returned no available models";
+"api.err.emptyModels.hint" = "This endpoint may not support the model list format. Type your model name directly in the Model field above, then click Test Connection.";
+"api.err.generic.summary" = "The request could not be completed";
+"api.err.generic.hint" = "Check the Base URL and API Key, then try again. Technical details below can help troubleshoot.";

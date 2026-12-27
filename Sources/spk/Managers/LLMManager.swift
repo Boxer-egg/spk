@@ -57,7 +57,13 @@ class LLMManager {
     ) {
         let base = Self.normalizedBaseURL(apiBaseURL)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !base.isEmpty, !key.isEmpty, let url = URL(string: base + "/models") else {
+        guard !key.isEmpty else {
+            completionOnMain(.failure(LLMManagerError.missingAPIKey), completion: completion)
+            return
+        }
+        guard !base.isEmpty, let url = URL(string: base + "/models"),
+            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        else {
             completionOnMain(.failure(LLMManagerError.invalidBaseURL), completion: completion)
             return
         }
@@ -82,8 +88,8 @@ class LLMManager {
                     }
                 } else {
                     result = .failure(
-                        LLMManagerError.serverMessage(
-                            Self.serverErrorMessage(statusCode: code, data: data)))
+                        LLMManagerError.httpError(
+                            statusCode: code, detail: Self.serverErrorMessage(statusCode: code, data: data)))
                 }
             }
             self?.completionOnMain(result, completion: completion)
@@ -323,7 +329,9 @@ class LLMManager {
         completion: @escaping (Result<String, Error>) -> Void
     ) {
         let base = Self.normalizedBaseURL(apiBaseURL)
-        guard !base.isEmpty, let url = URL(string: base + "/chat/completions") else {
+        guard let scheme = URL(string: base)?.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            let url = URL(string: base + "/chat/completions")
+        else {
             completionOnMain(.failure(LLMManagerError.invalidBaseURL), completion: completion)
             return
         }
@@ -352,8 +360,8 @@ class LLMManager {
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if !(200..<300).contains(code) {
                     result = .failure(
-                        LLMManagerError.serverMessage(
-                            Self.serverErrorMessage(statusCode: code, data: data)))
+                        LLMManagerError.httpError(
+                            statusCode: code, detail: Self.serverErrorMessage(statusCode: code, data: data)))
                 } else if let data,
                     let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                     let choices = json["choices"] as? [[String: Any]],
@@ -378,15 +386,19 @@ class LLMManager {
     }
 }
 
-enum LLMManagerError: LocalizedError {
+enum LLMManagerError: LocalizedError, Equatable {
     case invalidBaseURL
+    case missingAPIKey
     case invalidResponse
+    case httpError(statusCode: Int, detail: String)
     case serverMessage(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidBaseURL: return "Invalid API Base URL"
+        case .missingAPIKey: return "API key is empty"
         case .invalidResponse: return "Invalid response from LLM API"
+        case .httpError(let statusCode, let detail): return "\(detail) (HTTP \(statusCode))"
         case .serverMessage(let message): return message
         }
     }

@@ -199,3 +199,27 @@
 "perm.mic.deniedShort" = "Mikrofon in der Menüleiste unter „Berechtigungen“ aktivieren";
 "perm.speech.deniedShort" = "Spracherkennung unter „Berechtigungen“ aktivieren";
 "perm.opensSystemPrompt" = "Klicken auf „Weiter“ öffnet den macOS-Systemdialog zur Berechtigung.";
+
+/* API friendly errors (GOV.UK) */
+"api.err.missingKey.summary" = "Bitte API-Schlüssel eingeben";
+"api.err.missingKey.hint" = "Schlüssel oben ins Feld „API Key“ einfügen – die Modelle werden dann automatisch geladen.";
+"api.err.invalidURL.summary" = "Die Basis-URL hat ein falsches Format";
+"api.err.invalidURL.hint" = "Prüfe die Base URL mit http:// oder https:// (z. B. https://api.deepseek.com/v1).";
+"api.err.auth.summary" = "API-Schlüssel ist ungültig oder ohne Berechtigung";
+"api.err.auth.hint" = "Prüfe Tippfehler oder Leerzeichen im Schlüssel oder erstelle im Anbieter-Portal einen neuen.";
+"api.err.notFound.summary" = "Schnittstelle oder Modell nicht gefunden";
+"api.err.notFound.hint" = "Prüfe den Pfad der Base URL (z. B. /v1) und klicke erneut auf „Aktualisieren“.";
+"api.err.rate.summary" = "Zu viele Anfragen oder Kontingent aufgebraucht";
+"api.err.rate.hint" = "Warte kurz und versuche es erneut, oder prüfe Guthaben und Ratenlimits im Anbieter-Portal.";
+"api.err.server.summary" = "Der Modell-Dienst ist vorübergehend nicht erreichbar";
+"api.err.server.hint" = "Das liegt am Anbieter, nicht an deinen Eingaben. Bitte warte ein paar Minuten und versuche es erneut.";
+"api.err.timeout.summary" = "Verbindung zum Modell-Dienst hat zu lange gedauert";
+"api.err.timeout.hint" = "Prüfe die Netzwerkverbindung. Bei ausländischen Servern prüfe auch die Proxy-Einstellungen.";
+"api.err.network.summary" = "Keine Verbindung zum Modell-Server möglich";
+"api.err.network.hint" = "Prüfe Netzwerk oder Proxy. Bei einem lokalen Dienst (z. B. Ollama) prüfe, ob er gestartet ist.";
+"api.err.tls.summary" = "HTTPS-Verbindung konnte nicht verifiziert werden";
+"api.err.tls.hint" = "Prüfe die Systemzeit des Macs und ob Proxy oder Sicherheitssoftware HTTPS blockiert.";
+"api.err.emptyModels.summary" = "Verbunden, aber keine Modelle zurückgegeben";
+"api.err.emptyModels.hint" = "Diese Schnittstelle unterstützt evtl. keine Modellliste. Gib den Modellnamen direkt oben ein und klicke auf „Verbindung testen“.";
+"api.err.generic.summary" = "Anfrage konnte nicht abgeschlossen werden";
+"api.err.generic.hint" = "Prüfe Base URL und API-Schlüssel und versuche es erneut. Technische Details stehen unten.";

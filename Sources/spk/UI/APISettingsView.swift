@@ -5,9 +5,9 @@ struct APISettingsView: View {
 
     @State private var fetchedModels: [String] = []
     @State private var isFetchingModels = false
-    @State private var modelError: String?
 
-    @State private var testStatus: String = ""
+    @State private var errorMessage: APIErrorPresenter.Message?
+    @State private var successMessage: String?
     @State private var isTesting: Bool = false
     @State private var testDuration: TimeInterval = 0
 
@@ -71,7 +71,7 @@ struct APISettingsView: View {
             } header: {
                 Text(localized("api.title"))
             } footer: {
-                FormFooter(text: footerText)
+                statusFooter
             }
         }
         .onAppear {
@@ -79,8 +79,16 @@ struct APISettingsView: View {
                 fetchModels()
             }
         }
-        .onChange(of: settings.apiKey) { scheduleAutoFetch() }
-        .onChange(of: settings.apiBaseURL) { scheduleAutoFetch() }
+        .onChange(of: settings.apiKey) {
+            errorMessage = nil
+            successMessage = nil
+            scheduleAutoFetch()
+        }
+        .onChange(of: settings.apiBaseURL) {
+            errorMessage = nil
+            successMessage = nil
+            scheduleAutoFetch()
+        }
     }
 
     @ViewBuilder
@@ -96,35 +104,58 @@ struct APISettingsView: View {
                 }
             }
         } else {
-            SettingRow(
+            // Manual fallback stays available and editable whenever models have
+            // not been fetched (or provider doesn't support GET /models).
+            TextFieldSettingRow(
                 title: localized("api.model"),
                 systemImage: "cpu",
-                subtitle: modelError == nil ? localized("api.models.hint") : nil
-            ) {
-                Text(isFetchingModels ? localized("api.models.loading") : (modelError != nil ? "—" : settings.model))
+                placeholder: "deepseek-chat",
+                text: $settings.model
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var statusFooter: some View {
+        if let error = errorMessage {
+            // GOV.UK style: message placed next to the related controls, plain
+            // summary + next step, raw technical detail as secondary line.
+            VStack(alignment: .leading, spacing: 4) {
+                Label(error.summary, systemImage: "exclamationmark.circle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                Text(error.hint)
                     .font(.callout)
                     .foregroundStyle(Color(nsColor: SpkTextColors.secondaryLabel))
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(error.detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color(nsColor: SpkTextColors.secondaryLabel))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
+            .padding(.vertical, 6)
+            .padding(.leading, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(Color.red.opacity(0.85))
+                    .frame(width: 3)
+            }
+        } else if let success = successMessage {
+            Label(success, systemImage: "checkmark.circle.fill")
+                .font(.callout)
+                .foregroundStyle(SpkBrand.accent)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            FormFooter(text: localized("api.footer"))
         }
     }
 
     private var canFetch: Bool {
         !settings.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var footerText: String {
-        if let modelError, !modelError.isEmpty {
-            return String(format: localized("api.models.error"), modelError)
-        }
-        if !testStatus.isEmpty {
-            if testStatus.contains(localized("api.status.success")) {
-                let time = String(format: "%.2f", testDuration)
-                return String(format: localized("api.status.time"), testStatus, time)
-            }
-            return testStatus
-        }
-        return localized("api.footer")
     }
 
     private func scheduleAutoFetch() {
@@ -140,8 +171,8 @@ struct APISettingsView: View {
     private func fetchModels() {
         guard canFetch, !isFetchingModels else { return }
         isFetchingModels = true
-        modelError = nil
-        testStatus = ""
+        errorMessage = nil
+        successMessage = nil
         fetchGeneration += 1
         let generation = fetchGeneration
         LLMManager.shared.fetchModels(apiBaseURL: settings.apiBaseURL, apiKey: settings.apiKey) { result in
@@ -151,20 +182,21 @@ struct APISettingsView: View {
             case .success(let models):
                 fetchedModels = models
                 if models.isEmpty {
-                    modelError = localized("api.models.emptyList")
+                    errorMessage = APIErrorPresenter.emptyModelsMessage()
                 } else if !models.contains(settings.model), let first = models.first {
                     settings.model = first
                 }
             case .failure(let error):
-                modelError = error.localizedDescription
+                // Keep user-entered fields intact (GOV.UK).
+                errorMessage = APIErrorPresenter.message(for: error)
             }
         }
     }
 
     private func testConnection() {
         isTesting = true
-        testStatus = ""
-        modelError = nil
+        errorMessage = nil
+        successMessage = nil
         let start = Date()
         LLMManager.shared.testConnection { result in
             DispatchQueue.main.async {
@@ -172,9 +204,12 @@ struct APISettingsView: View {
                 testDuration = Date().timeIntervalSince(start)
                 switch result {
                 case .success:
-                    testStatus = localized("api.status.success")
+                    successMessage = String(
+                        format: localized("api.status.time"),
+                        localized("api.status.success"),
+                        String(format: "%.2f", testDuration))
                 case .failure(let error):
-                    testStatus = String(format: localized("api.status.error"), error.localizedDescription)
+                    errorMessage = APIErrorPresenter.message(for: error)
                 }
             }
         }

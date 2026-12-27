@@ -199,3 +199,27 @@
 "perm.mic.deniedShort" = "メニューバーの「権限」でマイクを有効にしてください";
 "perm.speech.deniedShort" = "メニューバーの「権限」で音声認識を有効にしてください";
 "perm.opensSystemPrompt" = "「続ける」をクリックすると、macOS のシステム許可ダイアログが開きます。";
+
+/* API friendly errors (GOV.UK) */
+"api.err.missingKey.summary" = "APIキーを入力してください";
+"api.err.missingKey.hint" = "上の「APIキー」欄にキーを貼り付けると、モデル一覧を自動取得します。";
+"api.err.invalidURL.summary" = "APIベースURLの形式が正しくありません";
+"api.err.invalidURL.hint" = "Base URL に http:// または https:// を含めて確認してください（例：https://api.deepseek.com/v1）。";
+"api.err.auth.summary" = "APIキーが無効か権限がありません";
+"api.err.auth.hint" = "キーの入力ミスや余分な空白を確認するか、プロバイダーの管理画面で新しいキーを作成してください。";
+"api.err.notFound.summary" = "インターフェースまたはモデルが見つかりません";
+"api.err.notFound.hint" = "Base URL のパス（/v1 など）が正しいか確認し、「モデルを更新」をもう一度クリックしてください。";
+"api.err.rate.summary" = "リクエストが多すぎるか残高が不足しています";
+"api.err.rate.hint" = "しばらく待ってから再試行するか、管理画面で残高とレート制限を確認してください。";
+"api.err.server.summary" = "モデルサービスが一時的に利用できません";
+"api.err.server.hint" = "入力内容の問題ではなく、サービス側の一時的な障害です。数分待ってから再試行してください。";
+"api.err.timeout.summary" = "モデルサービスへの接続がタイムアウトしました";
+"api.err.timeout.hint" = "ネットワーク接続を確認してください。海外の接続先の場合はプロキシ設定も確認してください。";
+"api.err.network.summary" = "モデルサーバーに接続できません";
+"api.err.network.hint" = "ネットワークやプロキシ設定を確認してください。ローカルサービスの場合は起動しているか確認してください。";
+"api.err.tls.summary" = "HTTPS接続の証明書検証に失敗しました";
+"api.err.tls.hint" = "Macの時刻が正しいか確認し、プロキシやセキュリティソフトがHTTPSを妨げていないか確認してください。";
+"api.err.emptyModels.summary" = "接続できましたが、利用できるモデル一覧が返されませんでした";
+"api.err.emptyModels.hint" = "このAPIはモデル一覧取得に対応していない可能性があります。上のモデル欄に直接モデル名を入力して「接続テスト」を押してください。";
+"api.err.generic.summary" = "リクエストを完了できませんでした";
+"api.err.generic.hint" = "Base URL と APIキーを確認して再試行してください。下の技術詳細を参考にできます。";

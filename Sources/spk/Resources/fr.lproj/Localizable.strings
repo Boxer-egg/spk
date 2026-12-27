@@ -199,3 +199,27 @@
 "perm.mic.deniedShort" = "Activez le micro via « Autorisations » dans la barre de menus";
 "perm.speech.deniedShort" = "Activez la reconnaissance vocale via « Autorisations »";
 "perm.opensSystemPrompt" = "Cliquer sur « Continuer » ouvre la fenêtre d’autorisation du système macOS.";
+
+/* API friendly errors (GOV.UK) */
+"api.err.missingKey.summary" = "Saisissez votre clé API";
+"api.err.missingKey.hint" = "Collez la clé dans le champ « API Key » ci-dessus pour récupérer les modèles.";
+"api.err.invalidURL.summary" = "Le format de l'URL de base est incorrect";
+"api.err.invalidURL.hint" = "Vérifiez l'URL avec http:// ou https:// (ex. https://api.deepseek.com/v1).";
+"api.err.auth.summary" = "Clé API invalide ou sans autorisation";
+"api.err.auth.hint" = "Vérifiez les fautes ou espaces dans la clé, ou créez-en une nouvelle sur le portail du fournisseur.";
+"api.err.notFound.summary" = "Interface ou modèle introuvable";
+"api.err.notFound.hint" = "Vérifiez le chemin de l'URL (comme /v1) puis cliquez de nouveau sur « Actualiser ».";
+"api.err.rate.summary" = "Trop de requêtes ou quota insuffisant";
+"api.err.rate.hint" = "Patientez un instant puis réessayez, ou vérifiez votre solde et limites sur le portail.";
+"api.err.server.summary" = "Le service de modèles est temporairement indisponible";
+"api.err.server.hint" = "C'est un problème du fournisseur, pas de votre saisie. Patientez quelques minutes puis réessayez.";
+"api.err.timeout.summary" = "La connexion au service a expiré";
+"api.err.timeout.hint" = "Vérifiez votre connexion réseau. Pour un serveur à l'étranger, vérifiez aussi le proxy.";
+"api.err.network.summary" = "Impossible de joindre le serveur de modèles";
+"api.err.network.hint" = "Vérifiez le réseau ou le proxy. Pour un service local (ex. Ollama), vérifiez qu'il est lancé.";
+"api.err.tls.summary" = "Échec de la vérification de sécurité HTTPS";
+"api.err.tls.hint" = "Vérifiez l'heure du Mac et que le proxy ou antivirus ne bloque pas les certificats HTTPS.";
+"api.err.emptyModels.summary" = "Connecté, mais aucun modèle disponible retourné";
+"api.err.emptyModels.hint" = "Cette interface ne liste peut-être pas les modèles. Saisissez le nom directement dans Modèle puis testez la connexion.";
+"api.err.generic.summary" = "La requête n'a pas pu aboutir";
+"api.err.generic.hint" = "Vérifiez l'URL de base et la clé API puis réessayez. Détails techniques ci-dessous.";

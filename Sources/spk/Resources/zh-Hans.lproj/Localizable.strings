@@ -205,3 +205,27 @@
 "perm.mic.deniedShort" = "请从菜单栏「权限」开启麦克风";
 "perm.speech.deniedShort" = "请从菜单栏「权限」开启语音识别";
 "perm.opensSystemPrompt" = "点击「继续」将打开 macOS 系统授权提示，是否允许由你在系统弹窗中决定。";
+
+/* API friendly errors (GOV.UK) */
+"api.err.missingKey.summary" = "请先填写 API 密钥";
+"api.err.missingKey.hint" = "在上方「API 密钥」框里粘贴密钥后，会自动拉取模型列表。";
+"api.err.invalidURL.summary" = "接口地址格式不对";
+"api.err.invalidURL.hint" = "请检查 Base URL，需带 http:// 或 https:// 前缀（例如 https://api.deepseek.com/v1）。";
+"api.err.auth.summary" = "API 密钥无效或权限不足";
+"api.err.auth.hint" = "请检查密钥是否填错或多了空格，也可以去服务商后台重新生成一个新密钥。";
+"api.err.notFound.summary" = "找不到接口或模型地址";
+"api.err.notFound.hint" = "请检查 Base URL 路径（例如 /v1）是否完整正确，然后重新点「刷新模型」。";
+"api.err.rate.summary" = "请求太频繁或账户额度不足";
+"api.err.rate.hint" = "请稍等片刻再试，或到服务商后台查看账户余额和速率限制。";
+"api.err.server.summary" = "模型服务暂时不可用";
+"api.err.server.hint" = "这是服务商那边的临时故障，不是你填错了。请稍等几分钟再试。";
+"api.err.timeout.summary" = "连接模型服务超时了";
+"api.err.timeout.hint" = "请检查网络连接；如果访问的是海外接口，请确认网络代理已正常开启。";
+"api.err.network.summary" = "连不上模型服务器";
+"api.err.network.hint" = "请检查网络或代理设置；如果填的是本地模型服务（如 Ollama），请确认服务已启动。";
+"api.err.tls.summary" = "安全连接（HTTPS）验证失败";
+"api.err.tls.hint" = "请检查 Mac 系统时间是否正确，或确认代理、安全软件没有拦截 HTTPS 证书。";
+"api.err.emptyModels.summary" = "接口连通了，但没有返回可用的模型列表";
+"api.err.emptyModels.hint" = "这个接口可能不支持自动列出模型。你可以直接在上方「模型」框里手动输入模型名，然后点「测试连接」验证。";
+"api.err.generic.summary" = "请求没有成功完成";
+"api.err.generic.hint" = "请检查接口地址和 API 密钥后重试；下方技术详情可用于排查。";
