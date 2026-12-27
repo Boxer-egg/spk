@@ -103,11 +103,8 @@
 "perm.accessibility.title" = "Se requiere permiso de Accesibilidad";
 "perm.accessibility.message" = "Spk necesita Accesibilidad para detectar tu atajo y escribir en otras apps. Activa Spk en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad y vuelve a intentarlo.";
 "perm.accessibility.open" = "Abrir Ajustes del Sistema";
-"perm.accessibility.later" = "Más tarde";
 
 /* Input monitoring permission */
-"perm.inputMonitoring.title" = "Se requiere Monitorización de entrada";
-"perm.inputMonitoring.message" = "Spk necesita Monitorización de entrada para recibir la tecla Esc y cancelar el dictado. Activa Spk en Ajustes del Sistema → Privacidad y seguridad → Monitorización de entrada y vuelve a tu app.";
 
 /* Blurt-style settings & menu */
 "settings.section.input" = "Micrófono e idioma";
@@ -198,3 +195,7 @@
 "dict.autoLearn.footer" = "Lo aprendido se puede deshacer en 8 s. Nunca lee contraseñas.";
 "menu.history.copy" = "Copiar al portapapeles";
 "menu.history.openLatestAudio" = "Reproducir último audio";
+"perm.continue" = "Continuar";
+"perm.mic.deniedShort" = "Activa el micrófono en «Permisos» de la barra de menús";
+"perm.speech.deniedShort" = "Activa el reconocimiento de voz en «Permisos»";
+"perm.opensSystemPrompt" = "Al pulsar «Continuar» se abre el aviso de permisos del sistema macOS.";

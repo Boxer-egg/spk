@@ -21,9 +21,9 @@
     <key>NSAccentColorName</key>
     <string>AccentColor</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>We need microphone access to record your voice for transcription.</string>
+    <string>Spk records your voice from the microphone only while you use the dictation shortcut, so it can turn your speech into text.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>We need speech recognition access to transcribe your voice to text.</string>
+    <string>Spk uses speech recognition to transcribe your dictated voice into text.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

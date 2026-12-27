@@ -72,6 +72,10 @@ final class RecordingCoordinator {
     private let antiMisclickDelay: () -> TimeInterval
     private let onTranscriptCommitted: (String) -> Void
     private let onTextPasted: (String) -> Void
+    private let permissionPreflight: (@escaping (Bool, String?) -> Void) -> Void
+    private var preflightToken = 0
+    private var awaitingPermission = false
+    private var discardAfterPermission = false
 
     private var hudShown = false
     private var showWorkItem: DispatchWorkItem?
@@ -92,7 +96,8 @@ final class RecordingCoordinator {
         antiMisclickDelay: @escaping () -> TimeInterval,
         onTranscriptCommitted: @escaping (String) -> Void = { _ in },
         rules: @escaping () -> [ReplacementRule] = { [] },
-        onTextPasted: @escaping (String) -> Void = { _ in }
+        onTextPasted: @escaping (String) -> Void = { _ in },
+        permissionPreflight: @escaping (@escaping (Bool, String?) -> Void) -> Void = { $0(true, nil) }
     ) {
         self.speech = speech
         self.hud = hud
@@ -107,6 +112,7 @@ final class RecordingCoordinator {
         self.antiMisclickDelay = antiMisclickDelay
         self.onTranscriptCommitted = onTranscriptCommitted
         self.onTextPasted = onTextPasted
+        self.permissionPreflight = permissionPreflight
     }
 
     // MARK: - Shortcut events
@@ -117,6 +123,11 @@ final class RecordingCoordinator {
     }
 
     func pressUp() {
+        if awaitingPermission {
+            // Released trigger before permission resolved: cancel pending start.
+            discardAfterPermission = true
+            return
+        }
         guard state == .recording else { return }
         // Released before the HUD appeared: a stray tap, not a dictation.
         if !hudShown {
@@ -138,6 +149,13 @@ final class RecordingCoordinator {
     }
 
     func handleEscape() {
+        if awaitingPermission {
+            preflightToken += 1
+            awaitingPermission = false
+            discardAfterPermission = false
+            Diag.log("coordinator escape cancelled permission preflight")
+            return
+        }
         Diag.log("coordinator escape state=\(state) hudShown=\(hudShown) armed=\(cancelArmed)")
         guard state == .recording, hudShown else { return }
 
@@ -228,6 +246,37 @@ final class RecordingCoordinator {
 
     private func begin() {
         Diag.log("coordinator begin")
+        guard !awaitingPermission else { return }
+        preflightToken += 1
+        let token = preflightToken
+        awaitingPermission = true
+        discardAfterPermission = false
+
+        permissionPreflight { [weak self] granted, reason in
+            let work = { [weak self] in
+                guard let self, self.preflightToken == token, self.awaitingPermission else { return }
+                self.awaitingPermission = false
+                if !granted || self.discardAfterPermission {
+                    let userReleasedEarly = self.discardAfterPermission
+                    self.discardAfterPermission = false
+                    if !granted && !userReleasedEarly {
+                        self.presentStartFailure(reason ?? localized("perm.mic.deniedShort"))
+                    }
+                    self.state = .idle
+                    return
+                }
+                self.startRecordingSession()
+            }
+            if Thread.isMainThread {
+                work()
+            } else {
+                DispatchQueue.main.async(execute: work)
+            }
+        }
+    }
+
+    private func startRecordingSession() {
+        Diag.log("coordinator start session (permissions ok)")
         state = .recording
         hudShown = false
         cancelArmed = false
@@ -240,18 +289,21 @@ final class RecordingCoordinator {
         } catch {
             Diag.log("coordinator start failed: \(error.localizedDescription)")
             NSLog("Spk: failed to start recording: \(error.localizedDescription)")
-            discardAudio()
-            // Otherwise a missing microphone permission looks like the
-            // shortcut doing nothing at all.
-            hud.show()
-            hud.setPhase(.error)
-            hud.setText(error.localizedDescription)
-            hud.hide(after: 3)
-            state = .idle
+            presentStartFailure(error.localizedDescription)
             return
         }
 
         scheduleHUDShow()
+    }
+
+    private func presentStartFailure(_ message: String) {
+        discardAudio()
+        // Show non-blocking HUD feedback instead of a modal alert mid-workflow.
+        hud.show()
+        hud.setPhase(.error)
+        hud.setText(message)
+        hud.hide(after: 3.5)
+        state = .idle
     }
 
     private func scheduleHUDShow() {

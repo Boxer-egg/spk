@@ -103,11 +103,8 @@
 "perm.accessibility.title" = "アクセシビリティ権限が必要です";
 "perm.accessibility.message" = "Spk がショートカットを監視し、他のアプリに入力するにはアクセシビリティ権限が必要です。「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Spk を有効にしてから再試行してください。";
 "perm.accessibility.open" = "システム設定を開く";
-"perm.accessibility.later" = "後で";
 
 /* Input monitoring permission */
-"perm.inputMonitoring.title" = "入力監視の権限が必要です";
-"perm.inputMonitoring.message" = "Spk が Esc キーでディクテーションをキャンセルするには「入力監視」の権限が必要です。「システム設定 → プライバシーとセキュリティ → 入力監視」で Spk を有効にし、アプリに戻ってください。";
 
 /* Blurt-style settings & menu */
 "settings.section.input" = "マイクと言語";
@@ -198,3 +195,7 @@
 "dict.autoLearn.footer" = "学習は8秒間取り消せます。パスワード欄は読みません。";
 "menu.history.copy" = "クリップボードにコピー";
 "menu.history.openLatestAudio" = "最新の録音を再生";
+"perm.continue" = "続ける";
+"perm.mic.deniedShort" = "メニューバーの「権限」でマイクを有効にしてください";
+"perm.speech.deniedShort" = "メニューバーの「権限」で音声認識を有効にしてください";
+"perm.opensSystemPrompt" = "「続ける」をクリックすると、macOS のシステム許可ダイアログが開きます。";

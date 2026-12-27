@@ -110,11 +110,8 @@
 "perm.accessibility.title" = "Accessibility Permission Required";
 "perm.accessibility.message" = "Spk needs Accessibility to listen for your shortcut and type into other apps. Enable Spk in System Settings → Privacy & Security → Accessibility, then try again.";
 "perm.accessibility.open" = "Open System Settings";
-"perm.accessibility.later" = "Later";
 
 /* Input monitoring permission */
-"perm.inputMonitoring.title" = "Input Monitoring Permission Required";
-"perm.inputMonitoring.message" = "Spk needs Input Monitoring to receive the Escape key for cancelling dictation. Enable Spk in System Settings → Privacy & Security → Input Monitoring, then return to your app.";
 
 /* Blurt-style settings & menu */
 "settings.section.input" = "Microphone & Language";
@@ -203,3 +200,7 @@
 "dict.autoLearn.footer" = "High-confidence fixes are learned with an 8-second Undo toast. Password fields are never read.";
 "menu.history.copy" = "Copy to Clipboard";
 "menu.history.openLatestAudio" = "Play Latest Audio";
+"perm.continue" = "Continue";
+"perm.mic.deniedShort" = "Microphone access needed — enable via menu bar Permissions";
+"perm.speech.deniedShort" = "Speech access needed — enable via menu bar Permissions";
+"perm.opensSystemPrompt" = "Clicking “Continue” opens the macOS system permission prompt.";

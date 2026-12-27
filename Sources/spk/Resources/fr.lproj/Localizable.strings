@@ -103,11 +103,8 @@
 "perm.accessibility.title" = "Autorisation d’accessibilité requise";
 "perm.accessibility.message" = "Spk a besoin de l’accessibilité pour écouter votre raccourci et écrire dans d’autres apps. Activez Spk dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis réessayez.";
 "perm.accessibility.open" = "Ouvrir Réglages Système";
-"perm.accessibility.later" = "Plus tard";
 
 /* Input monitoring permission */
-"perm.inputMonitoring.title" = "Surveillance de l’entrée requise";
-"perm.inputMonitoring.message" = "Spk a besoin de la Surveillance de l’entrée pour recevoir la touche Échap et annuler la dictée. Activez Spk dans Réglages Système → Confidentialité et sécurité → Surveillance de l’entrée, puis revenez à votre app.";
 
 /* Blurt-style settings & menu */
 "settings.section.input" = "Micro et langue";
@@ -198,3 +195,7 @@
 "dict.autoLearn.footer" = "Apprentissages annulables pendant 8 s. Jamais de mots de passe.";
 "menu.history.copy" = "Copier";
 "menu.history.openLatestAudio" = "Lire le dernier audio";
+"perm.continue" = "Continuer";
+"perm.mic.deniedShort" = "Activez le micro via « Autorisations » dans la barre de menus";
+"perm.speech.deniedShort" = "Activez la reconnaissance vocale via « Autorisations »";
+"perm.opensSystemPrompt" = "Cliquer sur « Continuer » ouvre la fenêtre d’autorisation du système macOS.";

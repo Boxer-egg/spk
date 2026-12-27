@@ -62,7 +62,9 @@ class KeyboardManager {
     }
 
     private func setupEventTap() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        // Check silently at launch: the pre-permission explanation view in
+        // AppDelegate triggers the system prompt on user click per HIG Privacy.
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false]
         let isAppTrusted = AXIsProcessTrustedWithOptions(options as CFDictionary)
 
         let listenAccess = CGPreflightListenEventAccess()

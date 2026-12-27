@@ -22,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
     lazy var coordinator = makeCoordinator()
 
     private var settingsWindowController: SettingsWindowController?
+    private let permissionGate = DictationPermissionGate()
     var historyMenuItem: NSMenuItem?
     var statsTodayItem: NSMenuItem?
     var statsWordsItem: NSMenuItem?
@@ -96,8 +97,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         coordinator.onStateChanged = { [weak self] state in
             self?.updateMenuBarIcon(badgeColor: self?.badgeColor(for: state))
         }
-        promptForAccessibilityIfNeeded()
-        promptForInputMonitoringIfNeeded()
+        explainAccessibilityIfNeeded()
 
         // Register skills
         SkillRegistry.shared.register(DefaultPasteSkill())
@@ -130,7 +130,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         PromptManager.shared.copyBundledPromptToUserDirectory(path: "skills/format_list.prompt")
         PromptManager.shared.copyBundledPromptToUserDirectory(path: "skills/translate.prompt")
 
-        checkPermissions()
+        logPermissionStatus()
 
         let referenced = HistoryManager.shared.getEntries().compactMap { $0.audioFilename }
         AudioRecorderManager.shared.removeOrphanedAudioFiles(referencedFilenames: referenced)
@@ -169,62 +169,45 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
         }
     }
 
-    /// Without Accessibility the event tap never sees a shortcut, so the app
-    /// looks alive but does nothing. Say so instead of failing silently.
-    private func promptForAccessibilityIfNeeded() {
+    /// HIG Privacy pre-alert: show a custom explanation before a system alert
+    /// with a single "Continue" button (never titled "Allow") and no Cancel/close
+    /// controls. The button opens the system Accessibility prompt. Non-modal.
+    private var accessibilityPreAlertWindow: NSWindow?
+
+    /// HIG Privacy pre-alert: single "Continue" button (never "Allow"), no
+    /// Cancel or window-close button, non-modal. Clicking it opens the macOS
+    /// system Accessibility prompt.
+    private func explainAccessibilityIfNeeded() {
         guard !AXIsProcessTrusted() else { return }
-        NSLog("Spk: Accessibility not granted; shortcuts cannot fire")
+        guard accessibilityPreAlertWindow == nil else { return }
+        Diag.log("permission: Accessibility not granted; showing pre-alert explanation")
 
-        let alert = NSAlert()
-        alert.messageText = localized("perm.accessibility.title")
-        alert.informativeText = localized("perm.accessibility.message")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: localized("perm.accessibility.open"))
-        alert.addButton(withTitle: localized("perm.accessibility.later"))
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn,
-            let url = URL(
-                string:
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-        {
-            NSWorkspace.shared.open(url)
+        let view = AccessibilityPreAlertView {
+            [weak self] in
+            self?.accessibilityPreAlertWindow?.close()
+            self?.accessibilityPreAlertWindow = nil
+            let options = [
+                kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
+            ]
+            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
         }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = localized("perm.accessibility.title")
+        window.styleMask = [.titled]  // No close button (HIG pre-alert guidance).
+        window.isReleasedWhenClosed = false
+        window.center()
+        accessibilityPreAlertWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
-    /// Input Monitoring is what lets the HID event tap see keyDown events
-    /// (Escape). Without it the trigger key still works via flagsChanged, so
-    /// the app looks healthy while Esc silently does nothing.
-    private func promptForInputMonitoringIfNeeded() {
-        guard !CGPreflightListenEventAccess() else { return }
-        Diag.log("input monitoring not granted; Escape key cannot be received")
-        let granted = CGRequestListenEventAccess()
-        Diag.log("input monitoring request result=\(granted)")
-        guard !granted else { return }
-
-        let alert = NSAlert()
-        alert.messageText = localized("perm.inputMonitoring.title")
-        alert.informativeText = localized("perm.inputMonitoring.message")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: localized("perm.accessibility.open"))
-        alert.addButton(withTitle: localized("perm.accessibility.later"))
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn,
-            let url = URL(
-                string:
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
-        {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    private func checkPermissions() {
-        SFSpeechRecognizer.requestAuthorization { status in
-            print("Speech Recognition Status: \(status.rawValue)")
-        }
-
-        AVCaptureDevice.requestAccess(for: .audio) { granted in
-            print("Microphone Access Granted: \(granted)")
-        }
+    /// HIG Privacy: never request microphone/speech/input-monitoring on launch;
+    /// only read current statuses for diagnostics. Requests happen in
+    /// `DictationPermissionGate` when the user actually dictates.
+    private func logPermissionStatus() {
+        Diag.log(
+            "launch permission status mic=\(AVCaptureDevice.authorizationStatus(for: .audio).rawValue) speech=\(SFSpeechRecognizer.authorizationStatus().rawValue) ax=\(AXIsProcessTrusted()) listen=\(CGPreflightListenEventAccess())"
+        )
     }
 
     private func setupEditMenu() {
@@ -507,6 +490,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             rules: { DictionaryStore.shared.activeRules },
             onTextPasted: { text in
                 CorrectionLearner.shared.noteTextPasted(text)
+            },
+            permissionPreflight: { [permissionGate] completion in
+                permissionGate.preflight(
+                    provider: SettingsManager.shared.selectedSpeechProvider,
+                    completion: completion)
             }
         )
     }
@@ -761,5 +749,37 @@ class AppDelegate: NSObject, NSApplicationDelegate, KeyboardManagerDelegate, Spe
             return true
         }
         return image
+    }
+}
+
+/// HIG Privacy pre-alert content: explains benefit and the path to change it
+/// later, then presents exactly one button titled "Continue" (`perm.continue`).
+private struct AccessibilityPreAlertView: View {
+    let onContinue: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(localized("perm.accessibility.title"), systemImage: "hand.raised")
+                .font(.headline)
+
+            Text(localized("perm.accessibility.message"))
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(localized("perm.opensSystemPrompt"))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer()
+                Button(localized("perm.continue"), action: onContinue)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+        .tint(SpkBrand.accent)
     }
 }
