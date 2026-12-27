@@ -162,21 +162,21 @@ final class VocabularyToastController {
                 if model.isUndone {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(SpkType.toastCaption)
                         Text(localized("toast.undone"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(Font.body.weight(.medium))
                     }
                     .foregroundStyle(Color.white.opacity(0.8))
                     .fixedSize()
                 } else {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(SpkType.toastCaption.weight(.semibold))
                             .foregroundStyle(Color(red: 0x67 / 255, green: 0xAD / 255, blue: 0x82 / 255))
                             .fixedSize()
 
                         Text(model.title)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(SpkType.toastTitle)
                             .foregroundStyle(Color.white)
                             .lineLimit(1)
                             .frame(maxWidth: 340, alignment: .leading)
@@ -184,9 +184,9 @@ final class VocabularyToastController {
                         Button(action: { model.onUndo() }) {
                             HStack(spacing: 5) {
                                 Image(systemName: "arrow.uturn.backward")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(SpkType.toastCaption)
                                 Text(localized("toast.undo"))
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(SpkType.toastAction.weight(.medium))
                             }
                             .foregroundStyle(.white)
                             .fixedSize()

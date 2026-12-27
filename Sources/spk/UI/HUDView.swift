@@ -17,7 +17,7 @@ struct HUDView: View {
 
     private var transcriptText: some View {
         Text(displayText)
-            .font(.system(size: 14, weight: .medium, design: .rounded))
+            .font(SpkType.hudBody)
             .lineSpacing(4)
             .multilineTextAlignment(.leading)
             .foregroundColor(viewModel.text.isEmpty ? .secondary : .primary)
@@ -35,17 +35,18 @@ struct HUDView: View {
                 } else if viewModel.state == .processing || viewModel.state == .refining {
                     ProgressView()
                         .scaleEffect(0.8)
+                        .tint(SpkBrand.accent)
                 } else if viewModel.state == .success {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
+                        .foregroundStyle(SpkBrand.accent)
                         .font(.system(size: 24))
                 } else if viewModel.state == .confirmCancel {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                         .font(.system(size: 26))
                 } else {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                         .font(.system(size: 24))
                 }
             }
@@ -54,8 +55,8 @@ struct HUDView: View {
             if viewModel.state == .confirmCancel {
                 // Large, high-contrast first-Esc warning — readable at a glance.
                 Text(localized("hud.cancelConfirm"))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundColor(.orange)
+                    .font(SpkType.hudAlert)
+                    .foregroundStyle(.orange)
                     .lineLimit(1)
                     .fixedSize()
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -100,20 +101,35 @@ struct HUDView: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
-            }
-        )
+        // HIG Materials: pick material by semantic role (HUD window) and pair
+        // it with vibrant foreground colors rather than picking a tint color.
+        .background(HUDMaterialBackground())
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
         .scaleEffect(viewModel.isVisible ? 1.0 : 0.8)
         .opacity(viewModel.isVisible ? 1.0 : 0)
         .padding(10)
         .frame(width: HUDPanel.panelWidth, height: HUDPanel.panelHeight)
+        .environment(\.colorScheme, .dark)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: viewModel.isVisible)
     }
+}
+
+/// Semantic AppKit HUD material with vibrant dark appearance so label and
+/// accent colors stay legible over any desktop wallpaper or system setting.
+private struct HUDMaterialBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .vibrantDark)
+        view.wantsLayer = true
+        view.layer?.cornerRadius = 20
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
