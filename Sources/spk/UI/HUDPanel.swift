@@ -8,7 +8,7 @@ class HUDPanel: NSPanel {
     
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 160),
+            contentRect: NSRect(x: 0, y: 0, width: Self.panelWidth, height: Self.panelHeight),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -65,14 +65,18 @@ class HUDPanel: NSPanel {
     /// The SwiftUI content lays out inside it without resizing the window, so
     /// per-frame resizing via intrinsicContentSize can't make it drift on macOS 26+.
     private func positionFrame() {
-        let panelSize = NSSize(width: 320, height: 160)
+        let panelSize = NSSize(width: Self.panelWidth, height: Self.panelHeight)
         guard let screen = NSScreen.main else { return }
         let screenRect = screen.visibleFrame
         let x = (screenRect.width - panelSize.width) / 2 + screenRect.minX
-        let y = screenRect.minY + 40
+        let y = screenRect.minY + Self.bottomInset
         let newFrame = NSRect(origin: NSPoint(x: x, y: y), size: panelSize)
         if newFrame != self.frame {
             self.setFrame(newFrame, display: true, animate: false)
         }
     }
+
+    static let panelWidth: CGFloat = 460
+    static let panelHeight: CGFloat = 126 // 170 minus 2 lines of text (~44pt)
+    static let bottomInset: CGFloat = 32
 }
